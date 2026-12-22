@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "Habit": {
+      "title": "Habit",
+      "description": "A daily habit tracked by a single authenticated user with its completion map by local date.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who owns this habit."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Short display name of the habit."
+        },
+        "emoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8,
+          "description": "Emoji icon associated with the habit."
+        },
+        "completedDates": {
+          "type": "object",
+          "description": "Map of YYYY-MM-DD local date keys set to boolean true when completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded when the habit was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on creation and every update."
+        }
+      },
+      "required": ["ownerId", "name", "emoji", "completedDates", "createdAt", "updatedAt"]
+    },
+    "UserSyncState": {
+      "title": "UserSyncState",
+      "description": "Per-user synced habit metadata (freezes, protected dates, personal bests, badges, challenges, reminder preferences).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the parent userId path variable."
+        },
+        "habitMeta": {
+          "type": "object",
+          "description": "Bounded map (max 100 entries) keyed by habitId storing freezes, freezeMilestoneStreak, protectedDates, bestStreak, and challenge metadata."
+        },
+        "unlockedBadges": {
+          "type": "array",
+          "description": "Bounded list (max 20 strings) of unlocked achievement badge IDs."
+        },
+        "totalCreatedCount": {
+          "type": "integer",
+          "description": "Cumulative number of habits created by the user (0..10000)."
+        },
+        "reminder": {
+          "type": "object",
+          "description": "Reminder preferences (enabled, time HH:MM, optional lastNotifiedDate)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on every write."
+        }
+      },
+      "required": ["ownerId", "habitMeta", "unlockedBadges", "totalCreatedCount", "reminder", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/habits/{habitId}": {
+      "schema": {
+        "$ref": "#/entities/Habit"
+      },
+      "description": "Per-user habit documents strictly scoped by ownerId."
+    },
+    "/users/{userId}/profile/{docId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ownerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "language": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["ownerId", "email", "displayName", "language", "updatedAt"]
+      },
+      "description": "User profile preferences (docId strictly 'current')."
+    },
+    "/users/{userId}/sync/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserSyncState"
+      },
+      "description": "Per-user synced habit metadata document (docId strictly 'state')."
+    }
+  }
+}

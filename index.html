@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Cadence — Suivi d'habitudes et tracker de routines</title>
+    <meta
+      name="description"
+      content="Cadence vous aide à construire de bonnes habitudes avec des graphiques de progression, des rappels et des défis. Gratuit, sans publicité."
+    />
+    <meta name="theme-color" content="#0a1929" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="Cadence" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cadence" />
+    <meta
+      property="og:title"
+      content="Cadence — Suivi d'habitudes et tracker de routines"
+    />
+    <meta
+      property="og:description"
+      content="Cadence vous aide à construire de bonnes habitudes avec des graphiques de progression, des rappels et des défis. Gratuit, sans publicité."
+    />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:url" content="/" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Cadence — Suivi d'habitudes et tracker de routines"
+    />
+    <meta
+      name="twitter:description"
+      content="Cadence vous aide à construire de bonnes habitudes avec des graphiques de progression, des rappels et des défis. Gratuit, sans publicité."
+    />
+    <meta name="twitter:image" content="/og-image.png" />
+
+    <!-- Icons & PWA Manifest -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+
+    <!-- Fonts (preconnect + font-display: swap via query param) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Schema.org Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Cadence",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "All",
+        "description": "Cadence vous aide à construire de bonnes habitudes avec des graphiques de progression, des rappels et des défis. Gratuit, sans publicité.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        }
+      }
+    </script>
+  </head>
+  <body class="bg-[#060d16] text-[#f8fafc] antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

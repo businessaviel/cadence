@@ -1,0 +1,6 @@
+{
+  "name": "Cadence — Suivi d'habitudes",
+  "description": "Application web autonome de suivi d'habitudes quotidien avec séries consécutives, grille des 7 derniers jours, statistiques et sauvegarde locale.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

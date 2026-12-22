@@ -1,0 +1,181 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global hardened helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && ownerId == request.auth.uid;
+    }
+
+    // --- Habit validation blueprint (called on both create and update) ---
+    function isValidHabit(data) {
+      return (
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 40 &&
+        data.emoji is string &&
+        data.emoji.size() >= 1 &&
+        data.emoji.size() <= 8 &&
+        data.completedDates is map &&
+        data.completedDates.size() <= 4000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp
+      );
+    }
+
+    function hasExactHabitCreateKeys(data) {
+      return (
+        data.keys().hasAll(['ownerId', 'name', 'emoji', 'completedDates', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'emoji', 'completedDates', 'createdAt', 'updatedAt'])
+      );
+    }
+
+    function isToggleDatesAction() {
+      return (
+        incoming().diff(existing()).affectedKeys().hasOnly(['completedDates', 'updatedAt']) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().name == existing().name &&
+        incoming().emoji == existing().emoji &&
+        incoming().updatedAt == request.time
+      );
+    }
+
+    function isEditHabitAction() {
+      return (
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt']) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().completedDates == existing().completedDates &&
+        incoming().updatedAt == request.time
+      );
+    }
+
+    // --- UserSyncState validation blueprint ---
+    function isValidUserSyncState(data, userId) {
+      return (
+        data.keys().hasAll(['ownerId', 'habitMeta', 'unlockedBadges', 'totalCreatedCount', 'reminder', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'habitMeta', 'unlockedBadges', 'totalCreatedCount', 'reminder', 'updatedAt']) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.habitMeta is map &&
+        data.habitMeta.size() <= 100 &&
+        data.unlockedBadges is list &&
+        data.unlockedBadges.size() <= 20 &&
+        (data.unlockedBadges.size() == 0 || data.unlockedBadges[0] is string) &&
+        data.totalCreatedCount is int &&
+        data.totalCreatedCount >= 0 &&
+        data.totalCreatedCount <= 10000 &&
+        data.reminder is map &&
+        data.reminder.size() <= 5 &&
+        data.reminder.keys().hasAll(['enabled', 'time']) &&
+        data.reminder.keys().hasOnly(['enabled', 'time', 'lastNotifiedDate']) &&
+        data.reminder.enabled is bool &&
+        data.reminder.time is string &&
+        data.reminder.time.size() == 5 &&
+        data.reminder.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time
+      );
+    }
+
+    function isUpdateUserSyncStateAction() {
+      return (
+        incoming().diff(existing()).affectedKeys().hasOnly(['habitMeta', 'unlockedBadges', 'totalCreatedCount', 'reminder', 'updatedAt']) &&
+        incoming().ownerId == existing().ownerId
+      );
+    }
+
+    // --- Habits collection (strictly per-user isolated by ownerId) ---
+    match /habits/{habitId} {
+      allow get: if isVerifiedUser() && isValidId(habitId) && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if (
+        isVerifiedUser() &&
+        isValidId(habitId) &&
+        hasExactHabitCreateKeys(incoming()) &&
+        isValidHabit(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time
+      );
+
+      allow update: if (
+        isVerifiedUser() &&
+        isValidId(habitId) &&
+        isValidHabit(incoming()) &&
+        isOwner(existing().ownerId) &&
+        (isToggleDatesAction() || isEditHabitAction())
+      );
+
+      allow delete: if isVerifiedUser() && isValidId(habitId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- User-scoped documents ---
+    match /users/{userId} {
+      // --- Profile preferences (/users/{userId}/profile/current) ---
+      match /profile/{docId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && userId == request.auth.uid && docId == 'current';
+        allow list: if false;
+        allow create, update: if (
+          isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          userId == request.auth.uid &&
+          docId == 'current' &&
+          incoming().keys().hasAll(['ownerId', 'email', 'displayName', 'language', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'email', 'displayName', 'language', 'updatedAt']) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().email is string &&
+          incoming().email.size() <= 160 &&
+          incoming().displayName is string &&
+          incoming().displayName.size() <= 80 &&
+          incoming().language is string &&
+          incoming().language.size() <= 8 &&
+          incoming().updatedAt == request.time
+        );
+        allow delete: if false;
+      }
+
+      // --- Synced habit metadata (/users/{userId}/sync/state) ---
+      match /sync/{docId} {
+        allow get: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && userId == request.auth.uid && docId == 'state';
+        allow list: if false;
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && userId == request.auth.uid && docId == 'state' && isValidUserSyncState(incoming(), userId);
+        allow update: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && userId == request.auth.uid && docId == 'state' && isValidUserSyncState(incoming(), userId) && isUpdateUserSyncStateAction();
+        allow delete: if false;
+      }
+    }
+  }
+}
