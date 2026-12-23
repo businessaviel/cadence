@@ -1,5 +1,5 @@
 // Service worker léger pour la mise en cache statique de Cadence en production.
-const CACHE_NAME = 'cadence-shell-v1';
+const CACHE_NAME = 'cadence-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

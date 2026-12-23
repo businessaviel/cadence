@@ -87,6 +87,9 @@ export function ProgressRing({ value, label, color }: ProgressRingProps) {
   const displayValue = mounted ? clamped : 0;
   const dashOffset = circumference * (1 - displayValue / 100);
 
+  const isComplete = clamped === 100;
+  const strokeColor = isComplete ? 'var(--accent-mint)' : color;
+
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(id);
@@ -95,7 +98,9 @@ export function ProgressRing({ value, label, color }: ProgressRingProps) {
   return (
     <div
       onMouseMove={spotlight.onMouseMove}
-      className="surface-card spotlight-card p-5 flex flex-col items-center justify-center gap-3"
+      className={`surface-card spotlight-card p-5 flex flex-col items-center justify-center gap-3 ${
+        isComplete ? 'surface-card-mint' : ''
+      }`}
     >
       <div className="relative w-[100px] h-[100px]">
         <svg
@@ -117,19 +122,23 @@ export function ProgressRing({ value, label, color }: ProgressRingProps) {
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke={color}
+            stroke={strokeColor}
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
             style={{
               transition:
-                'stroke-dashoffset 600ms cubic-bezier(0.16, 1, 0.3, 1)',
+                'stroke-dashoffset 600ms cubic-bezier(0.16, 1, 0.3, 1), stroke 250ms ease',
             }}
           />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <span className="text-[20px] font-bold text-[#f8fafc] leading-none tracking-[-0.02em] tabular-nums">
+          <span
+            className={`text-[20px] font-bold leading-none tracking-[-0.02em] tabular-nums ${
+              isComplete ? 'text-[var(--accent-mint)]' : 'text-[#f8fafc]'
+            }`}
+          >
             {tickerValue}%
           </span>
         </div>
@@ -235,7 +244,7 @@ export function PeriodLineChart({
           <TextScramble text={title} duration={800} triggerOnScroll />
         </h2>
         <div
-          className="flex items-center gap-0.5 p-0.5 rounded-[10px] bg-[#060d16] border border-white/[0.06]"
+          className="flex items-center gap-1 p-1 rounded-full bg-[#060d16] border border-white/[0.06]"
           role="group"
           aria-label={title}
         >
@@ -250,7 +259,7 @@ export function PeriodLineChart({
                   onChangePeriod(daysCount);
                 }}
                 aria-pressed={active}
-                className={`btn-press h-7 px-2.5 rounded-[8px] text-[11px] font-medium tabular-nums whitespace-nowrap ${
+                className={`btn-press h-7 px-3 rounded-full text-[11px] font-medium tabular-nums whitespace-nowrap ${
                   active
                     ? 'bg-[#13243a] text-[#f8fafc] border border-white/[0.08]'
                     : 'bg-transparent text-white/50 border border-transparent hover:text-white/80'
@@ -264,7 +273,11 @@ export function PeriodLineChart({
         </div>
       </div>
 
-      <div className="relative h-[132px] w-full" dir="ltr">
+      <div
+        key={periodDays}
+        className="chart-period-transition relative h-[132px] w-full"
+        dir="ltr"
+      >
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-full overflow-visible"

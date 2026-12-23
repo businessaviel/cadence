@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   collection,
@@ -17,7 +17,11 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import type { ParsedImportHabit } from '../types';
-import { DATE_KEY_PATTERN } from '../utils/habits';
+import { DATE_KEY_PATTERN, sanitizeControlChars } from '../utils/habits';
+import {
+  emojiToLucideIconName,
+  isHabitIconName,
+} from '../components/HabitIcon';
 
 export const HABIT_COLLECTION = 'habits';
 export const HABIT_QUERY_LIMIT = 50;
@@ -40,6 +44,7 @@ export interface UseHabitsResult {
   rawHabits: RawHabitDoc[];
   habitsLoaded: boolean;
   createHabit: (name: string, emoji: string) => Promise<string>;
+  renameHabit: (habitId: string, nextName: string) => Promise<void>;
   toggleHabitDate: (
     habitId: string,
     dateKey: string,
@@ -105,7 +110,7 @@ export function useHabits(
             id: snap.id,
             ownerId: String(data.ownerId ?? ''),
             name: String(data.name ?? ''),
-            emoji: String(data.emoji ?? '•'),
+            emoji: String(data.emoji ?? ''),
             completedDates,
             createdAtMs: createdTs?.toMillis?.() ?? 0,
           };
@@ -124,6 +129,38 @@ export function useHabits(
     return unsubscribe;
   }, [authReady, user, onError]);
 
+  const migratedIdsRef = useRef<Set<string>>(new Set());
+
+  // Migration automatique des anciennes habitudes (emoji -> nom d'icône Lucide) dans Firestore
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) {
+      migratedIdsRef.current.clear();
+      return;
+    }
+    if (!habitsLoaded || rawHabits.length === 0) return;
+
+    const toMigrate = rawHabits.filter(
+      (raw) =>
+        !isHabitIconName(raw.emoji) && !migratedIdsRef.current.has(raw.id),
+    );
+    if (toMigrate.length === 0) return;
+
+    toMigrate.forEach((raw) => migratedIdsRef.current.add(raw.id));
+
+    const batch = writeBatch(db);
+    toMigrate.forEach((raw) => {
+      batch.update(doc(db, HABIT_COLLECTION, raw.id), {
+        emoji: emojiToLucideIconName(raw.emoji),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    void batch.commit().catch((error) => {
+      toMigrate.forEach((raw) => migratedIdsRef.current.delete(raw.id));
+      console.error('Habit icon migration error:', error);
+    });
+  }, [authReady, user, habitsLoaded, rawHabits]);
+
   const createHabit = useCallback(
     async (name: string, emoji: string): Promise<string> => {
       if (!user) throw new Error('Utilisateur non authentifié');
@@ -133,7 +170,7 @@ export function useHabits(
         await setDoc(doc(db, HABIT_COLLECTION, id), {
           ownerId: user.uid,
           name,
-          emoji,
+          emoji: emojiToLucideIconName(emoji),
           completedDates: {},
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -141,6 +178,24 @@ export function useHabits(
         return id;
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [user],
+  );
+
+  const renameHabit = useCallback(
+    async (habitId: string, nextName: string) => {
+      if (!user) throw new Error('Utilisateur non authentifié');
+      const cleanName = sanitizeControlChars(nextName, 40);
+      if (!cleanName) throw new Error('Nom invalide');
+      const path = `${HABIT_COLLECTION}/${habitId}`;
+      try {
+        await updateDoc(doc(db, HABIT_COLLECTION, habitId), {
+          name: cleanName,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
       }
     },
     [user],
@@ -195,7 +250,7 @@ export function useHabits(
         await setDoc(doc(db, HABIT_COLLECTION, habit.id), {
           ownerId: user.uid,
           name: habit.name,
-          emoji: habit.emoji,
+          emoji: emojiToLucideIconName(habit.emoji),
           completedDates: cleanDates,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -231,7 +286,7 @@ export function useHabits(
         batch.set(doc(db, HABIT_COLLECTION, id), {
           ownerId: user.uid,
           name: item.name,
-          emoji: item.emoji,
+          emoji: emojiToLucideIconName(item.emoji),
           completedDates: item.completedDates,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -251,6 +306,7 @@ export function useHabits(
     rawHabits,
     habitsLoaded,
     createHabit,
+    renameHabit,
     toggleHabitDate,
     removeHabit,
     restoreHabit,

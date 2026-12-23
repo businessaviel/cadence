@@ -10,6 +10,7 @@ import {
   type CSSProperties,
   type FormEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Link,
   Navigate,
@@ -36,7 +37,9 @@ import {
 } from 'firebase/firestore';
 import {
   Activity,
+  AlertCircle,
   ArrowDownRight,
+  ArrowRight,
   ArrowUpDown,
   ArrowUpRight,
   Award,
@@ -44,16 +47,22 @@ import {
   CalendarCheck,
   Check,
   CheckCheck,
+  CheckCircle2,
   CloudRain,
   Droplets,
+  Eye,
+  EyeOff,
   Flame,
   Globe,
   Mail,
   Medal,
   Plus,
+  Repeat,
   Rocket,
+  Smartphone,
   Sparkles,
   Swords,
+  Tag,
   Target,
   TrendingUp,
   Trophy,
@@ -61,6 +70,7 @@ import {
 } from 'lucide-react';
 import { trackEvent } from './analytics';
 import { AnimatedAccordion } from './components/AnimatedAccordion';
+import { BrandLogo } from './components/BrandLogo';
 import {
   LifeScoreCard,
   PeriodLineChart,
@@ -69,8 +79,12 @@ import {
   type PeriodPoint,
 } from './components/Charts';
 import { ConfettiCanvas } from './components/ConfettiCanvas';
-import { EmojiPicker, HABIT_EMOJIS } from './components/EmojiPicker';
 import { HabitCard } from './components/HabitCard';
+import {
+  emojiToLucideIconName,
+  HabitIcon,
+  pickRandomHabitIconName,
+} from './components/HabitIcon';
 import { LandingPage } from './components/LandingPage';
 import { LegalPage } from './components/LegalPage';
 import {
@@ -78,7 +92,12 @@ import {
   ImportModal,
   ShareModal,
 } from './components/Modals';
-import { DesktopNavBar, MobileNavBar } from './components/NavBar';
+import {
+  DesktopNavBar,
+  MobileNavBar,
+  MobilePageProgress,
+} from './components/NavBar';
+import { RecurrencePicker } from './components/RecurrencePicker';
 import { ShakeWrapper } from './components/ShakeWrapper';
 import { HabitsSkeleton, PageSkeleton } from './components/Skeletons';
 import { TextScramble } from './components/TextScramble';
@@ -86,6 +105,7 @@ import { getDailyQuote } from './data/quotes';
 
 const StatsPage = lazy(() => import('./components/StatsPage'));
 const SettingsPage = lazy(() => import('./components/SettingsPage'));
+const HabitDetailPage = lazy(() => import('./components/HabitDetailPage'));
 import {
   auth,
   db,
@@ -97,6 +117,12 @@ import { useHabits } from './hooks/useHabits';
 import { useNumberTicker } from './hooks/useNumberTicker';
 import { useReminder } from './hooks/useReminder';
 import { useSpotlight } from './hooks/useSpotlight';
+import {
+  APP_SWIPE_ROUTES,
+  useSwipeNavigation,
+  type AppSwipeRoute,
+  type SwipeDirection,
+} from './hooks/useSwipeNavigation';
 import {
   detectLanguage,
   I18N,
@@ -112,6 +138,7 @@ import type {
   HabitMeta,
   ParsedImportHabit,
   PendingChallengeInvite,
+  Recurrence,
   ReminderPref,
   UserSyncState,
 } from './types';
@@ -119,22 +146,30 @@ import {
   canFreezeYesterday,
   computeInsights,
   computeLifeScore,
+  computeRecurrenceProgress,
   computeStreak,
   createDefaultSyncState,
   DATE_KEY_PATTERN,
   daysBetween,
   evaluateBadges,
+  formatRecurrenceLabel,
+  getHabitRecurrence,
   isHabitDoneOn,
+  isHabitDueForReminder,
   localDateKey,
+  MAX_CATEGORY_LENGTH,
   MAX_FREEZES,
   MAX_IMPORT_FILE_BYTES,
+  normalizeHabitCategory,
+  normalizeRecurrence,
   REMINDER_TIME_PATTERN,
   sanitizeControlChars,
+  sanitizeHabitNotes,
   shiftedDate,
   todayKey,
   validateImportPayload,
 } from './utils/habits';
-import { triggerHaptic } from './utils/haptics';
+import { HAPTIC_PATTERNS, triggerHaptic } from './utils/haptics';
 import { migrateLocalStorageToFirestore } from './utils/migrateLocalStorage';
 
 // Validation constants synchronized verbatim with firebase-blueprint.json
@@ -209,15 +244,15 @@ function BadgeCard({
   return (
     <div
       onMouseMove={spotlight.onMouseMove}
-      className={`stagger-item spotlight-card p-3 rounded-[12px] border text-start ${
+      className={`stagger-item spotlight-card p-3 rounded-[14px] border text-start ${
         active
-          ? 'bg-[#060d16] border-[#5eb3f6]/35'
+          ? 'bg-[#060d16] border-[var(--accent-mint)]/35'
           : 'bg-[#060d16]/50 border-white/[0.06] opacity-55'
       }`}
       style={{ '--index': index < 8 ? index : 0 } as CSSProperties}
     >
       <div className="flex items-center justify-between mb-2">
-        <span className={active ? 'text-[#5eb3f6]' : 'text-white/45'}>
+        <span className={active ? 'text-[var(--accent-mint)]' : 'text-white/45'}>
           <BadgeIcon id={id} className="w-4 h-4" />
         </span>
       </div>
@@ -306,6 +341,9 @@ function sanitizeSyncStateForWrite(state: UserSyncState): UserSyncState {
   const habitMeta: Record<string, HabitMeta> = {};
   for (const [key, val] of entries) {
     if (!val || typeof val !== 'object') continue;
+    const cleanCategory = normalizeHabitCategory(val.category);
+    const cleanRecurrence = normalizeRecurrence(val.recurrence, val.weeklyTarget);
+    const cleanNotes = sanitizeHabitNotes(val.notes).trim();
     habitMeta[key] = {
       freezes: Math.max(0, Math.min(MAX_FREEZES, Math.floor(val.freezes ?? 0))),
       freezeMilestoneStreak: Math.max(
@@ -319,6 +357,11 @@ function sanitizeSyncStateForWrite(state: UserSyncState): UserSyncState {
       bestStreak: Math.max(0, Math.floor(val.bestStreak ?? 0)),
       ...(val.challenge ? { challenge: val.challenge } : {}),
       ...(val.archived ? { archived: true } : {}),
+      ...(cleanCategory ? { category: cleanCategory } : {}),
+      ...(cleanRecurrence.type !== 'daily'
+        ? { recurrence: cleanRecurrence }
+        : {}),
+      ...(cleanNotes ? { notes: cleanNotes } : {}),
     };
   }
   const time =
@@ -357,7 +400,7 @@ function parseChallengeInvite(): PendingChallengeInvite | null {
       challengeId: rawChallengeId,
       fromName: sanitizeControlChars(params.get('from') || 'Un ami', 40) || 'Un ami',
       habitName: sanitizeControlChars(params.get('name') || 'Défi 7 jours', 40) || 'Défi 7 jours',
-      emoji: sanitizeControlChars(params.get('emoji') || '•', 8) || '•',
+      emoji: emojiToLucideIconName(sanitizeControlChars(params.get('emoji') || '', 24)),
     };
   } catch {
     return null;
@@ -408,17 +451,7 @@ function loadInitialLang(): LangCode {
 }
 
 function Wordmark({ size = 'md' }: { size?: 'md' | 'hero' }) {
-  return (
-    <span
-      className={
-        size === 'hero'
-          ? 'text-[38px] min-[780px]:text-[48px] font-bold tracking-[-0.04em] leading-none text-[#f8fafc] whitespace-nowrap'
-          : 'text-[18px] font-bold tracking-[-0.02em] leading-none text-[#f8fafc] whitespace-nowrap'
-      }
-    >
-      Caden<span className="text-[#5eb3f6]">ce</span>
-    </span>
-  );
+  return <BrandLogo size={size} />;
 }
 
 function GoogleIcon() {
@@ -502,9 +535,10 @@ function InsightIcon({ icon }: { icon: string }) {
       );
     default:
       return (
-        <span className="text-[15px] leading-none" aria-hidden="true">
-          {icon}
-        </span>
+        <HabitIcon
+          emoji={icon}
+          className="w-4 h-4 text-[#5eb3f6]"
+        />
       );
   }
 }
@@ -530,7 +564,7 @@ function LanguageDropdown({
         aria-label={ariaLabel}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="btn-ghost w-8 h-8 flex items-center justify-center"
+        className="btn-icon"
       >
         <Globe className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
       </button>
@@ -548,7 +582,7 @@ function LanguageDropdown({
                 type="button"
                 role="menuitem"
                 onClick={() => onSelect(opt.code)}
-                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[8px] text-[13px] transition-colors ${
+                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[10px] text-[13px] transition-colors ${
                   active
                     ? 'bg-white/[0.08] text-[#f8fafc] font-medium'
                     : 'text-white/65 hover:bg-white/[0.05] hover:text-white'
@@ -579,6 +613,8 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [confirmTouched, setConfirmTouched] = useState(false);
@@ -617,6 +653,7 @@ export default function App() {
   // Toast queue (supporte un bouton d'action optionnel, ex: Annuler)
   const [toastState, setToastState] = useState<{
     message: string;
+    tone?: 'default' | 'warning' | 'success';
     actionLabel?: string;
     onAction?: () => void;
   } | null>(null);
@@ -625,10 +662,16 @@ export default function App() {
   const showToast = useCallback(
     (
       message: string,
-      opts?: { duration?: number; actionLabel?: string; onAction?: () => void },
+      opts?: {
+        duration?: number;
+        tone?: 'default' | 'warning' | 'success';
+        actionLabel?: string;
+        onAction?: () => void;
+      },
     ) => {
       setToastState({
         message,
+        tone: opts?.tone ?? 'default',
         actionLabel: opts?.actionLabel,
         onAction: opts?.onAction,
       });
@@ -642,7 +685,7 @@ export default function App() {
   );
 
   const handleHabitsNetworkError = useCallback(() => {
-    showToast(extra.errFirestoreNetwork);
+    showToast(extra.errFirestoreNetwork, { tone: 'warning' });
   }, [extra.errFirestoreNetwork, showToast]);
 
   // Hook temps réel Firestore : habitudes synchronisées hors ligne
@@ -650,6 +693,7 @@ export default function App() {
     rawHabits,
     habitsLoaded,
     createHabit,
+    renameHabit,
     toggleHabitDate,
     removeHabit,
     restoreHabit,
@@ -666,7 +710,12 @@ export default function App() {
 
   const [periodDays, setPeriodDays] = useState<PeriodDays>(7);
   const [newHabitName, setNewHabitName] = useState('');
-  const [selectedEmoji, setSelectedEmoji] = useState<string | null>(null);
+  const [newHabitRecurrence, setNewHabitRecurrence] = useState<Recurrence>({
+    type: 'daily',
+  });
+  const [showCreateRecurrence, setShowCreateRecurrence] = useState(false);
+  const [newHabitCategory, setNewHabitCategory] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [sortMode, setSortMode] = useState<HabitSortMode>('created');
   const [confettiTrigger, setConfettiTrigger] = useState(0);
   const [confirmCheckAll, setConfirmCheckAll] = useState(false);
@@ -674,6 +723,9 @@ export default function App() {
   const [reminderTimeError, setReminderTimeError] = useState('');
   const [appError, setAppError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
+  const [exitingHabitId, setExitingHabitId] = useState<string | null>(null);
+  const recentlyAddedTimerRef = useRef<number | null>(null);
 
   // États booléens locaux pour ShakeWrapper (auto-reset après 500ms, jamais au montage)
   const [authShakeError, setAuthShakeError] = useState(false);
@@ -684,7 +736,7 @@ export default function App() {
 
   const triggerShake = useCallback(
     (key: 'auth' | 'habit' | 'import', setter: (v: boolean) => void) => {
-      triggerHaptic(10);
+      triggerHaptic(HAPTIC_PATTERNS.error);
       const prevTimer = shakeTimersRef.current[key];
       if (prevTimer) window.clearTimeout(prevTimer);
       setter(true);
@@ -701,6 +753,9 @@ export default function App() {
       Object.values(timers).forEach((id) => {
         if (id) window.clearTimeout(id);
       });
+      if (recentlyAddedTimerRef.current) {
+        window.clearTimeout(recentlyAddedTimerRef.current);
+      }
     };
   }, []);
 
@@ -723,6 +778,138 @@ export default function App() {
     useState<PendingChallengeInvite | null>(parseChallengeInvite);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const mainContentRef = useRef<HTMLDivElement | null>(null);
+
+  // Transitions de page fluides (Meta-style + View Transitions API + fallback CSS)
+  const [pageTransitionClass, setPageTransitionClass] =
+    useState<string>('page-transition');
+  const prevPathRef = useRef(pathname);
+  const handledTransitionRef = useRef(false);
+
+  const navigateWithTransition = useCallback(
+    (
+      to: AppSwipeRoute,
+      source: 'tab' | 'swipe' | 'link',
+      swipeDir?: SwipeDirection,
+    ) => {
+      if (to === pathname) return;
+
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const isRtl =
+        typeof document !== 'undefined' &&
+        document.documentElement.dir === 'rtl';
+      const fromIdx = APP_SWIPE_ROUTES.indexOf(pathname as AppSwipeRoute);
+      const toIdx = APP_SWIPE_ROUTES.indexOf(to);
+
+      let vtDir:
+        | 'forward'
+        | 'backward'
+        | 'swipe-forward'
+        | 'swipe-backward'
+        | 'tab' = 'tab';
+      let fallbackClass = 'page-transition-tab';
+
+      if (source === 'swipe' && swipeDir) {
+        const visualFromRight = isRtl
+          ? swipeDir === 'prev'
+          : swipeDir === 'next';
+        vtDir = visualFromRight ? 'swipe-forward' : 'swipe-backward';
+        fallbackClass = visualFromRight
+          ? 'page-swipe-from-right'
+          : 'page-swipe-from-left';
+      } else {
+        const isForward =
+          to !== '/app' && (fromIdx === -1 || toIdx > fromIdx);
+        const visualFromRight = isRtl ? !isForward : isForward;
+        vtDir = visualFromRight ? 'forward' : 'backward';
+        if (to === '/app') {
+          fallbackClass = isRtl
+            ? 'page-transition-from-right'
+            : 'page-transition-from-left';
+        } else if (to === '/stats' || to === '/settings') {
+          fallbackClass = visualFromRight
+            ? 'page-transition-from-right'
+            : 'page-transition-from-left';
+        }
+      }
+
+      handledTransitionRef.current = true;
+
+      const docWithVt = document as Document & {
+        startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+      };
+
+      if (!reduced && typeof docWithVt.startViewTransition === 'function') {
+        try {
+          document.documentElement.dataset.navDir = vtDir;
+          setPageTransitionClass('page-transition-none');
+          const transition = docWithVt.startViewTransition(() => {
+            flushSync(() => {
+              navigate(to);
+            });
+          });
+          void transition.finished.finally(() => {
+            delete document.documentElement.dataset.navDir;
+          });
+          return;
+        } catch {
+          delete document.documentElement.dataset.navDir;
+        }
+      }
+
+      setPageTransitionClass(fallbackClass);
+      navigate(to);
+    },
+    [navigate, pathname],
+  );
+
+  // Fallback directionnel pour la navigation via historique navigateur ou <Link>
+  useEffect(() => {
+    const prev = prevPathRef.current;
+    prevPathRef.current = pathname;
+    if (prev === pathname) return;
+    if (handledTransitionRef.current) {
+      handledTransitionRef.current = false;
+      return;
+    }
+    const isRtl =
+      typeof document !== 'undefined' &&
+      document.documentElement.dir === 'rtl';
+    const fromIdx = APP_SWIPE_ROUTES.indexOf(prev as AppSwipeRoute);
+    const toIdx = APP_SWIPE_ROUTES.indexOf(pathname as AppSwipeRoute);
+    if (fromIdx !== -1 && toIdx !== -1) {
+      const isForward = toIdx > fromIdx;
+      const visualFromRight = isRtl ? !isForward : isForward;
+      setPageTransitionClass(
+        visualFromRight
+          ? 'page-transition-from-right'
+          : 'page-transition-from-left',
+      );
+    } else {
+      setPageTransitionClass('page-transition');
+    }
+  }, [pathname]);
+
+  const swipeNav = useSwipeNavigation<HTMLDivElement>({
+    currentPath: pathname,
+    enabled:
+      Boolean(user && user.emailVerified) &&
+      !pendingDelete &&
+      !shareTarget &&
+      !importPending &&
+      !confirmCheckAll,
+    onNavigate: (nextPath, direction) =>
+      navigateWithTransition(nextPath, 'swipe', direction),
+  });
+
+  const attachMainContentRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      mainContentRef.current = node;
+      swipeNav.ref(node);
+    },
+    [swipeNav.ref],
+  );
 
   const last7Days = useMemo(
     () => getLastNDays(7, lang, t.weekShort),
@@ -831,6 +1018,9 @@ export default function App() {
         protectedDates: {},
         bestStreak: 0,
       };
+      const cleanCategory = normalizeHabitCategory(meta.category);
+      const cleanRecurrence = normalizeRecurrence(meta.recurrence, meta.weeklyTarget);
+      const cleanNotes = sanitizeHabitNotes(meta.notes);
       return {
         ...raw,
         freezes: meta.freezes,
@@ -839,6 +1029,11 @@ export default function App() {
         bestStreak: meta.bestStreak,
         challenge: meta.challenge,
         archived: Boolean(meta.archived),
+        ...(cleanCategory ? { category: cleanCategory } : {}),
+        ...(cleanRecurrence.type !== 'daily'
+          ? { recurrence: cleanRecurrence }
+          : {}),
+        ...(cleanNotes ? { notes: cleanNotes } : {}),
       };
     });
   }, [rawHabits, userStore.habitMeta]);
@@ -943,7 +1138,7 @@ export default function App() {
 
       newlyUnlocked.forEach((badgeId) => {
         trackEvent('badge_unlocked', { badgeId });
-        triggerHaptic(10);
+        triggerHaptic(HAPTIC_PATTERNS.badge);
         const label = t.badgeNames[badgeId as keyof typeof t.badgeNames];
         if (label) showToast(t.badgeUnlockedToast(label));
       });
@@ -951,7 +1146,7 @@ export default function App() {
   }, [habits, habitsLoaded, syncLoaded, today, user, scheduleSyncWrite, showToast, t]);
 
   const uncheckedTodayCount = useMemo(
-    () => activeHabits.filter((h) => !h.completedDates[today]).length,
+    () => activeHabits.filter((h) => isHabitDueForReminder(h, today)).length,
     [activeHabits, today],
   );
 
@@ -1167,6 +1362,8 @@ export default function App() {
     setEmail('');
     setPassword('');
     setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setEmailTouched(false);
     setPasswordTouched(false);
     setConfirmTouched(false);
@@ -1247,7 +1444,7 @@ export default function App() {
   function handleReminderTimeChange(time: string) {
     if (!REMINDER_TIME_PATTERN.test(time)) {
       setReminderTimeError(extra.errInvalidReminderTime);
-      showToast(extra.errInvalidReminderTime);
+      showToast(extra.errInvalidReminderTime, { tone: 'warning' });
       return;
     }
     setReminderTimeError('');
@@ -1277,19 +1474,57 @@ export default function App() {
 
     setAppError('');
     setIsSaving(true);
-    const emoji =
-      selectedEmoji ??
-      HABIT_EMOJIS[Math.floor(Math.random() * HABIT_EMOJIS.length)];
+    const iconName = pickRandomHabitIconName();
+    const pendingCategory = normalizeHabitCategory(newHabitCategory);
+    const pendingRecurrence = normalizeRecurrence(newHabitRecurrence);
 
     try {
-      const habitId = await createHabit(cleanName, emoji);
-      persistStore((prev) => ({
-        ...prev,
-        totalCreatedCount: prev.totalCreatedCount + 1,
-      }));
+      const habitId = await createHabit(cleanName, iconName);
+      setRecentlyAddedId(habitId);
+      if (recentlyAddedTimerRef.current) {
+        window.clearTimeout(recentlyAddedTimerRef.current);
+      }
+      recentlyAddedTimerRef.current = window.setTimeout(
+        () => setRecentlyAddedId(null),
+        450,
+      );
+      persistStore((prev) => {
+        const existingMeta = prev.habitMeta[habitId] ?? {
+          freezes: 0,
+          freezeMilestoneStreak: 0,
+          protectedDates: {},
+          bestStreak: 0,
+        };
+        const shouldStoreMeta =
+          Boolean(pendingCategory) || pendingRecurrence.type !== 'daily';
+        return {
+          ...prev,
+          totalCreatedCount: prev.totalCreatedCount + 1,
+          habitMeta: shouldStoreMeta
+            ? {
+                ...prev.habitMeta,
+                [habitId]: {
+                  ...existingMeta,
+                  ...(pendingCategory ? { category: pendingCategory } : {}),
+                  ...(pendingRecurrence.type !== 'daily'
+                    ? { recurrence: pendingRecurrence }
+                    : {}),
+                },
+              }
+            : prev.habitMeta,
+        };
+      });
+      if (
+        categoryFilter !== 'all' &&
+        pendingCategory !== categoryFilter
+      ) {
+        setCategoryFilter(pendingCategory || 'all');
+      }
       trackEvent('habit_created', { habitId });
       setNewHabitName('');
-      setSelectedEmoji(null);
+      setNewHabitRecurrence({ type: 'daily' });
+      setShowCreateRecurrence(false);
+      setNewHabitCategory('');
     } catch {
       setAppError(t.errAddHabit);
       triggerShake('habit', setAddHabitShakeError);
@@ -1317,17 +1552,20 @@ export default function App() {
     try {
       await toggleHabitDate(habit.id, dateKey, !wasDone);
       if (!wasDone) {
-        triggerHaptic(10);
         trackEvent('habit_completed', { habitId: habit.id, dateKey });
         const nextStreak = computeStreak({
           ...habit,
           completedDates: { ...habit.completedDates, [dateKey]: true },
         });
         if (MILESTONE_STREAKS.has(nextStreak)) {
+          triggerHaptic(HAPTIC_PATTERNS.milestone);
           setConfettiTrigger((c) => c + 1);
-          showToast(extra.milestoneToast(nextStreak));
-        } else if (nextStreak >= 3 && nextStreak > habit.bestStreak) {
-          showToast(t.recordNew);
+          showToast(extra.milestoneToast(nextStreak), { tone: 'success' });
+        } else {
+          triggerHaptic(HAPTIC_PATTERNS.check);
+          if (nextStreak >= 3 && nextStreak > habit.bestStreak) {
+            showToast(t.recordNew, { tone: 'success' });
+          }
         }
       }
     } catch {
@@ -1348,7 +1586,6 @@ export default function App() {
       await Promise.all(
         targets.map((h) => toggleHabitDate(h.id, today, true)),
       );
-      triggerHaptic(10);
       let hitMilestone: number | null = null;
       targets.forEach((h) => {
         const nextStreak = computeStreak({
@@ -1360,10 +1597,12 @@ export default function App() {
         }
       });
       if (hitMilestone !== null) {
+        triggerHaptic(HAPTIC_PATTERNS.milestone);
         setConfettiTrigger((c) => c + 1);
-        showToast(extra.milestoneToast(hitMilestone));
+        showToast(extra.milestoneToast(hitMilestone), { tone: 'success' });
       } else {
-        showToast(extra.checkAllDoneToast(targets.length));
+        triggerHaptic(HAPTIC_PATTERNS.check);
+        showToast(extra.checkAllDoneToast(targets.length), { tone: 'success' });
       }
       setConfirmCheckAll(false);
     } catch {
@@ -1411,6 +1650,100 @@ export default function App() {
     showToast(extra.restoredToast);
   }
 
+  function handleUpdateHabitCategory(habit: Habit, nextCategory: string) {
+    const cleanCategory = normalizeHabitCategory(nextCategory);
+    persistStore((prev) => {
+      const existing = prev.habitMeta[habit.id] ?? {
+        freezes: habit.freezes,
+        freezeMilestoneStreak: habit.freezeMilestoneStreak,
+        protectedDates: habit.protectedDates,
+        bestStreak: habit.bestStreak,
+      };
+      const updated: HabitMeta = { ...existing };
+      if (cleanCategory) {
+        updated.category = cleanCategory;
+      } else {
+        delete updated.category;
+      }
+      return {
+        ...prev,
+        habitMeta: {
+          ...prev.habitMeta,
+          [habit.id]: updated,
+        },
+      };
+    });
+    showToast(extra.categoryUpdatedToast);
+  }
+
+  function handleUpdateHabitRecurrence(habit: Habit, nextRec: Recurrence) {
+    const cleanRec = normalizeRecurrence(nextRec);
+    persistStore((prev) => {
+      const existing = prev.habitMeta[habit.id] ?? {
+        freezes: habit.freezes,
+        freezeMilestoneStreak: habit.freezeMilestoneStreak,
+        protectedDates: habit.protectedDates,
+        bestStreak: habit.bestStreak,
+      };
+      const updated: HabitMeta = { ...existing };
+      delete updated.weeklyTarget;
+      if (cleanRec.type !== 'daily') {
+        updated.recurrence = cleanRec;
+      } else {
+        delete updated.recurrence;
+      }
+      return {
+        ...prev,
+        habitMeta: {
+          ...prev.habitMeta,
+          [habit.id]: updated,
+        },
+      };
+    });
+    showToast(extra.recurrenceUpdatedToast);
+  }
+
+  async function handleRenameHabit(habit: Habit, nextName: string) {
+    if (!user || !user.emailVerified) return;
+    const cleanName = sanitizeControlChars(nextName, HABIT_NAME_MAX);
+    if (!cleanName) return;
+    setAppError('');
+    try {
+      await renameHabit(habit.id, cleanName);
+      showToast(extra.habitDetailNameUpdatedToast, { tone: 'success' });
+    } catch {
+      setAppError(t.errAddHabit);
+    }
+  }
+
+  const handleUpdateHabitNotes = useCallback(
+    (habit: Habit, nextNotes: string) => {
+      const cleanNotes = sanitizeHabitNotes(nextNotes).trim();
+      persistStore((prev) => {
+        const existing = prev.habitMeta[habit.id] ?? {
+          freezes: habit.freezes,
+          freezeMilestoneStreak: habit.freezeMilestoneStreak,
+          protectedDates: habit.protectedDates,
+          bestStreak: habit.bestStreak,
+        };
+        const updated: HabitMeta = { ...existing };
+        if (cleanNotes) {
+          updated.notes = cleanNotes;
+        } else {
+          delete updated.notes;
+        }
+        return {
+          ...prev,
+          habitMeta: {
+            ...prev.habitMeta,
+            [habit.id]: updated,
+          },
+        };
+      });
+    },
+    [persistStore],
+  );
+
   function handleUseFreeze(habit: Habit) {
     if (habit.freezes <= 0 || !canFreezeYesterday(habit)) return;
     const yesterday = localDateKey(shiftedDate(-1));
@@ -1445,8 +1778,17 @@ export default function App() {
     const savedMeta = userStoreRef.current.habitMeta[target.id];
     setIsDeleting(true);
     setAppError('');
+    setPendingDelete(null);
+
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     try {
+      if (!reduced) {
+        setExitingHabitId(target.id);
+        await new Promise((resolve) => window.setTimeout(resolve, 230));
+      }
       await removeHabit(target.id);
       persistStore((prev) => {
         const nextMeta = { ...prev.habitMeta };
@@ -1454,11 +1796,14 @@ export default function App() {
         return { ...prev, habitMeta: nextMeta };
       });
       trackEvent('habit_deleted', { habitId: target.id });
-      setPendingDelete(null);
+      if (pathname.startsWith('/habit/')) {
+        navigate('/app', { replace: true });
+      }
 
       // Toast Undo (5s) permettant de restaurer l'habitude supprimée et son historique
       showToast(extra.habitDeletedUndo, {
         duration: 5000,
+        tone: 'warning',
         actionLabel: extra.undoAction,
         onAction: () => {
           void (async () => {
@@ -1476,7 +1821,7 @@ export default function App() {
                 }));
               }
               setToastState(null);
-              showToast(extra.habitRestoredToast);
+              showToast(extra.habitRestoredToast, { tone: 'success' });
             } catch {
               setAppError(t.errAddHabit);
             }
@@ -1486,6 +1831,7 @@ export default function App() {
     } catch {
       setAppError(t.errDeleteHabit);
     } finally {
+      setExitingHabitId(null);
       setIsDeleting(false);
     }
   }
@@ -1530,7 +1876,7 @@ export default function App() {
       habit.id,
     )}&from=${encodeURIComponent(fromName)}&name=${encodeURIComponent(
       habit.name,
-    )}&emoji=${encodeURIComponent(habit.emoji)}`;
+    )}&emoji=${encodeURIComponent(emojiToLucideIconName(habit.emoji))}`;
     trackEvent('challenge_created', { habitId: habit.id });
     try {
       await navigator.clipboard.writeText(url);
@@ -1559,7 +1905,7 @@ export default function App() {
     try {
       const habitId = await createHabit(
         challengeInvite.habitName.slice(0, HABIT_NAME_MAX),
-        challengeInvite.emoji || '•',
+        emojiToLucideIconName(challengeInvite.emoji),
       );
       persistStore((prev) => ({
         ...prev,
@@ -1597,11 +1943,16 @@ export default function App() {
       habits: habits.map((h) => ({
         id: h.id,
         name: h.name,
-        emoji: h.emoji,
+        emoji: emojiToLucideIconName(h.emoji),
         completedDates: h.completedDates,
         protectedDates: h.protectedDates,
         freezes: h.freezes,
         bestStreak: h.bestStreak,
+        ...(h.category ? { category: h.category } : {}),
+        ...(getHabitRecurrence(h).type !== 'daily'
+          ? { recurrence: getHabitRecurrence(h) }
+          : {}),
+        ...(h.notes ? { notes: h.notes } : {}),
       })),
       badges: userStore.unlockedBadges,
       totalCreatedCount: userStore.totalCreatedCount,
@@ -1671,7 +2022,7 @@ export default function App() {
 
     // Bloque tout fichier dépassant 512 Ko avant lecture en mémoire
     if (file.size > MAX_IMPORT_FILE_BYTES) {
-      showToast(extra.errImportTooLarge);
+      showToast(extra.errImportTooLarge, { tone: 'warning' });
       triggerShake('import', setImportShakeError);
       return;
     }
@@ -1680,17 +2031,17 @@ export default function App() {
     reader.onload = () => {
       const result = validateImportPayload(String(reader.result ?? ''));
       if (result.error === 'too_large') {
-        showToast(extra.errImportTooLarge);
+        showToast(extra.errImportTooLarge, { tone: 'warning' });
         triggerShake('import', setImportShakeError);
         return;
       }
       if (result.error === 'too_many') {
-        showToast(t.importTooMany);
+        showToast(t.importTooMany, { tone: 'warning' });
         triggerShake('import', setImportShakeError);
         return;
       }
       if (result.error || !result.habits) {
-        showToast(extra.errImportInvalid);
+        showToast(extra.errImportInvalid, { tone: 'warning' });
         triggerShake('import', setImportShakeError);
         return;
       }
@@ -1736,6 +2087,12 @@ export default function App() {
           freezeMilestoneStreak: 0,
           protectedDates: item.protectedDates,
           bestStreak: item.bestStreak,
+          ...(item.category ? { category: item.category } : {}),
+          ...(() => {
+            const norm = normalizeRecurrence(item.recurrence, item.weeklyTarget);
+            return norm.type !== 'daily' ? { recurrence: norm } : {};
+          })(),
+          ...(item.notes ? { notes: item.notes } : {}),
         };
       });
 
@@ -1770,15 +2127,21 @@ export default function App() {
   );
 
   const pctWeek = useMemo(() => {
-    const totalSlots = activeHabits.length * 7;
-    if (totalSlots === 0) return 0;
-    let done = 0;
+    if (activeHabits.length === 0) return 0;
+    let ratioSum = 0;
     activeHabits.forEach((h) => {
-      last7Days.forEach((d) => {
-        if (isHabitDoneOn(h, d.key)) done += 1;
-      });
+      const rec = getHabitRecurrence(h);
+      if (rec.type === 'daily') {
+        let done = 0;
+        last7Days.forEach((d) => {
+          if (isHabitDoneOn(h, d.key)) done += 1;
+        });
+        ratioSum += done / 7;
+      } else {
+        ratioSum += computeRecurrenceProgress(h).percentage / 100;
+      }
     });
-    return Math.round((done / totalSlots) * 100);
+    return Math.round((ratioSum / activeHabits.length) * 100);
   }, [activeHabits, last7Days]);
 
   const periodPoints = useMemo<PeriodPoint[]>(() => {
@@ -1827,6 +2190,41 @@ export default function App() {
     }
     return copy.sort((a, b) => b.createdAtMs - a.createdAtMs);
   }, [activeHabits, sortMode, lang]);
+
+  // Catégories disponibles : construites dynamiquement à partir des tags créés par l'utilisateur
+  const availableCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const ordered: string[] = [];
+    activeHabits.forEach((h) => {
+      if (h.category && !seen.has(h.category)) {
+        seen.add(h.category);
+        ordered.push(h.category);
+      }
+    });
+    return ordered.sort((a, b) => a.localeCompare(b, lang));
+  }, [activeHabits, lang]);
+
+  // Réinitialise le filtre si la catégorie sélectionnée n'existe plus
+  useEffect(() => {
+    if (categoryFilter !== 'all' && !availableCategories.includes(categoryFilter)) {
+      setCategoryFilter('all');
+    }
+  }, [categoryFilter, availableCategories]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    activeHabits.forEach((h) => {
+      if (h.category) {
+        counts[h.category] = (counts[h.category] ?? 0) + 1;
+      }
+    });
+    return counts;
+  }, [activeHabits]);
+
+  const filteredHabits = useMemo(() => {
+    if (categoryFilter === 'all') return sortedHabits;
+    return sortedHabits.filter((h) => h.category === categoryFilter);
+  }, [sortedHabits, categoryFilter]);
 
   const dailyQuote = useMemo(() => getDailyQuote(lang), [lang]);
 
@@ -1895,18 +2293,24 @@ export default function App() {
 
     return (
       <div className="min-h-screen bg-[#060d16] flex flex-col justify-between">
-        <header className="h-16 px-4 min-[780px]:px-8 flex items-center justify-between border-b border-white/[0.06]">
-          <Link to="/" className="text-start">
-            <Wordmark size="md" />
-          </Link>
-          <div ref={menuContainerRef} className="flex items-center gap-2">
-            <LanguageDropdown
-              lang={lang}
-              ariaLabel={t.langAria}
-              open={langMenuOpen}
-              onToggle={() => setLangMenuOpen((v) => !v)}
-              onSelect={handleLanguageChange}
-            />
+        <header className="pwa-header border-b border-white/[0.06] bg-[#060d16]/95 backdrop-blur-md sticky top-0 z-40">
+          <div className="pwa-header-inner px-4 min-[780px]:px-8 flex items-center justify-between gap-3">
+            <Link
+              to="/"
+              aria-label="Cadence"
+              className="relative z-10 inline-flex items-center shrink-0 text-start"
+            >
+              <Wordmark size="md" />
+            </Link>
+            <div ref={menuContainerRef} className="flex items-center gap-2">
+              <LanguageDropdown
+                lang={lang}
+                ariaLabel={t.langAria}
+                open={langMenuOpen}
+                onToggle={() => setLangMenuOpen((v) => !v)}
+                onSelect={handleLanguageChange}
+              />
+            </div>
           </div>
         </header>
 
@@ -2039,7 +2443,7 @@ export default function App() {
               >
                 {/* Prominent Mode Toggle */}
                 <div
-                  className="grid grid-cols-2 gap-1 p-1 mb-6 rounded-[10px] bg-[#060d16] border border-white/[0.06]"
+                  className="grid grid-cols-2 gap-1 p-1 mb-6 rounded-full bg-[#060d16] border border-white/[0.06]"
                   role="tablist"
                   aria-label="Auth mode"
                 >
@@ -2049,10 +2453,12 @@ export default function App() {
                     aria-selected={authMode === 'login'}
                     onClick={() => {
                       setAuthMode('login');
+                      setShowPassword(false);
+                      setShowConfirmPassword(false);
                       setAuthError('');
                       setResetMsg('');
                     }}
-                    className={`btn-press h-9 rounded-[8px] text-[13px] font-semibold whitespace-nowrap transition-colors ${
+                    className={`btn-press h-9 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors ${
                       authMode === 'login'
                         ? 'bg-[#5eb3f6]/15 text-[#7cc4ff] border border-[#5eb3f6]/35'
                         : 'text-white/50 border border-transparent hover:text-white/80'
@@ -2066,10 +2472,12 @@ export default function App() {
                     aria-selected={authMode === 'signup'}
                     onClick={() => {
                       setAuthMode('signup');
+                      setShowPassword(false);
+                      setShowConfirmPassword(false);
                       setAuthError('');
                       setResetMsg('');
                     }}
-                    className={`btn-press h-9 rounded-[8px] text-[13px] font-semibold whitespace-nowrap transition-colors ${
+                    className={`btn-press h-9 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors ${
                       authMode === 'signup'
                         ? 'bg-[#5eb3f6]/15 text-[#7cc4ff] border border-[#5eb3f6]/35'
                         : 'text-white/50 border border-transparent hover:text-white/80'
@@ -2077,6 +2485,20 @@ export default function App() {
                   >
                     {t.modeSignup}
                   </button>
+                </div>
+
+                {/* Mode-adapted Title & Subtitle */}
+                <div className="mb-5 text-start">
+                  <h2 className="text-[21px] font-bold tracking-[-0.02em] leading-snug text-[#f8fafc]">
+                    {authMode === 'login'
+                      ? extra.authLoginTitle
+                      : extra.authSignupTitle}
+                  </h2>
+                  <p className="text-[13.5px] leading-relaxed text-white/60 mt-1">
+                    {authMode === 'login'
+                      ? extra.authLoginSubtitle
+                      : extra.authSignupSubtitle}
+                  </p>
                 </div>
 
                 {/* Email & Password Form (primary action) */}
@@ -2118,27 +2540,54 @@ export default function App() {
                       <label className="sr-only" htmlFor="password-input">
                         {t.passwordPlaceholder}
                       </label>
-                      <input
-                        id="password-input"
-                        type="password"
-                        value={password}
-                        onChange={(e) => {
-                          setPassword(e.target.value);
-                          setPasswordTouched(true);
-                          if (authError) setAuthError('');
-                        }}
-                        onBlur={() => setPasswordTouched(true)}
-                        placeholder={t.passwordPlaceholder}
-                        autoComplete={
-                          authMode === 'login'
-                            ? 'current-password'
-                            : 'new-password'
-                        }
-                        aria-invalid={Boolean(passwordError)}
-                        className={`input-field w-full h-[44px] px-3.5 text-[14px] ${
-                          passwordError ? 'border-[#ef5350]/60' : ''
-                        }`}
-                      />
+                      <div className="relative">
+                        <input
+                          id="password-input"
+                          type={showPassword ? 'text' : 'password'}
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            setPasswordTouched(true);
+                            if (authError) setAuthError('');
+                          }}
+                          onBlur={() => setPasswordTouched(true)}
+                          placeholder={t.passwordPlaceholder}
+                          autoComplete={
+                            authMode === 'login'
+                              ? 'current-password'
+                              : 'new-password'
+                          }
+                          aria-invalid={Boolean(passwordError)}
+                          className={`input-field w-full h-[44px] ps-3.5 pe-12 text-[14px] ${
+                            passwordError ? 'border-[#ef5350]/60' : ''
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={
+                            showPassword
+                              ? extra.hidePasswordAria
+                              : extra.showPasswordAria
+                          }
+                          aria-pressed={showPassword}
+                          className="btn-icon absolute end-1.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-[#5eb3f6] focus-visible:text-[#5eb3f6]"
+                        >
+                          {showPassword ? (
+                            <EyeOff
+                              className="w-4 h-4"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Eye
+                              className="w-4 h-4"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      </div>
                       {passwordError && (
                         <p className="text-[11px] text-[#fca5a5] mt-1 px-1">
                           {passwordError}
@@ -2154,23 +2603,52 @@ export default function App() {
                         >
                           {extra.confirmPasswordPlaceholder}
                         </label>
-                        <input
-                          id="confirm-password-input"
-                          type="password"
-                          value={confirmPassword}
-                          onChange={(e) => {
-                            setConfirmPassword(e.target.value);
-                            setConfirmTouched(true);
-                            if (authError) setAuthError('');
-                          }}
-                          onBlur={() => setConfirmTouched(true)}
-                          placeholder={extra.confirmPasswordPlaceholder}
-                          autoComplete="new-password"
-                          aria-invalid={Boolean(confirmError)}
-                          className={`input-field w-full h-[44px] px-3.5 text-[14px] ${
-                            confirmError ? 'border-[#ef5350]/60' : ''
-                          }`}
-                        />
+                        <div className="relative">
+                          <input
+                            id="confirm-password-input"
+                            type={showConfirmPassword ? 'text' : 'password'}
+                            value={confirmPassword}
+                            onChange={(e) => {
+                              setConfirmPassword(e.target.value);
+                              setConfirmTouched(true);
+                              if (authError) setAuthError('');
+                            }}
+                            onBlur={() => setConfirmTouched(true)}
+                            placeholder={extra.confirmPasswordPlaceholder}
+                            autoComplete="new-password"
+                            aria-invalid={Boolean(confirmError)}
+                            className={`input-field w-full h-[44px] ps-3.5 pe-12 text-[14px] ${
+                              confirmError ? 'border-[#ef5350]/60' : ''
+                            }`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShowConfirmPassword((prev) => !prev)
+                            }
+                            aria-label={
+                              showConfirmPassword
+                                ? extra.hidePasswordAria
+                                : extra.showPasswordAria
+                            }
+                            aria-pressed={showConfirmPassword}
+                            className="btn-icon absolute end-1.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-[#5eb3f6] focus-visible:text-[#5eb3f6]"
+                          >
+                            {showConfirmPassword ? (
+                              <EyeOff
+                                className="w-4 h-4"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Eye
+                                className="w-4 h-4"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        </div>
                         {confirmError && (
                           <p className="text-[11px] text-[#fca5a5] mt-1 px-1">
                             {confirmError}
@@ -2200,7 +2678,7 @@ export default function App() {
                     <button
                       type="submit"
                       disabled={authBusy}
-                      className="btn-primary w-full h-[44px] mt-1 text-[14px] disabled:opacity-60"
+                      className="btn-primary w-full mt-1 text-[14px] disabled:opacity-60"
                     >
                       {authBusy
                         ? t.connecting
@@ -2209,8 +2687,12 @@ export default function App() {
                           : t.signupBtn}
                     </button>
 
+                    <p className="text-center text-[11.5px] text-white/40 pt-1">
+                      {extra.authTrustNote}
+                    </p>
+
                     {authMode === 'login' && (
-                      <div className="text-center pt-1">
+                      <div className="text-center pt-0.5">
                         <button
                           type="button"
                           onClick={handleForgotPassword}
@@ -2235,11 +2717,59 @@ export default function App() {
                   type="button"
                   onClick={handleGoogleLogin}
                   disabled={authBusy}
-                  className="btn-press w-full h-[44px] px-5 rounded-[10px] bg-white text-[#1a1a1a] font-semibold text-[14px] flex items-center justify-center gap-2.5 hover:bg-[#f1f5f9] disabled:opacity-60 whitespace-nowrap"
+                  className="btn-press w-full h-[44px] px-6 rounded-full bg-white text-[#1a1a1a] font-semibold text-[14px] flex items-center justify-center gap-2.5 hover:bg-[#f1f5f9] disabled:opacity-60 whitespace-nowrap"
                 >
                   <GoogleIcon />
                   <span>{t.googleBtn}</span>
                 </button>
+
+                {/* Why Cadence? */}
+                <div className="mt-6 pt-5 border-t border-white/[0.06] space-y-2.5 text-start">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/45">
+                    {extra.authWhyTitle}
+                  </div>
+                  <ul className="space-y-2">
+                    <li className="flex items-center gap-2.5 text-[12.5px] text-white/75">
+                      <CheckCircle2
+                        className="w-4 h-4 text-[var(--accent-mint)] shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>{extra.authWhyFree}</span>
+                    </li>
+                    <li className="flex items-center gap-2.5 text-[12.5px] text-white/75">
+                      <WifiOff
+                        className="w-4 h-4 text-[#5eb3f6] shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>{extra.authWhyOffline}</span>
+                    </li>
+                    <li className="flex items-center gap-2.5 text-[12.5px] text-white/75">
+                      <Smartphone
+                        className="w-4 h-4 text-[var(--accent-lavender)] shrink-0"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>{extra.authWhyInstall}</span>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Link back to Landing Page */}
+                <div className="mt-5 pt-4 border-t border-white/[0.06] text-center">
+                  <Link
+                    to="/"
+                    className="inline-flex items-center gap-1.5 text-[12px] font-medium text-white/50 hover:text-[#5eb3f6] transition-colors"
+                  >
+                    <span>{extra.authLearnMore}</span>
+                    <ArrowRight
+                      className="w-3.5 h-3.5 rtl:rotate-180"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
               </div>
 
               {/* Legal Links below card */}
@@ -2402,15 +2932,19 @@ export default function App() {
       {/* Skip to main content (accessible au clavier) */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-[10px] focus:bg-[#5eb3f6] focus:text-[#050d16] focus:font-semibold focus:text-[13px]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(0.75rem+env(safe-area-inset-top,0px))] focus:start-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#5eb3f6] focus:text-[#050d16] focus:font-semibold focus:text-[13px]"
       >
         {extra.skipToContent}
       </a>
 
-      {/* Premium 64px top bar (shrink-0 sur mobile, sticky sur desktop) */}
-      <header className="h-16 shrink-0 border-b border-white/[0.06] bg-[#060d16]/95 min-[780px]:bg-[#060d16]/90 min-[780px]:backdrop-blur-md min-[780px]:sticky min-[780px]:top-0 z-40">
-        <div className="h-full max-w-[960px] mx-auto px-4 min-[780px]:px-5 flex items-center gap-3 min-w-0">
-          <Link to="/app" className="shrink-0">
+      {/* Header 64px + safe-area-inset-top (visible en mode navigateur et PWA standalone) */}
+      <header className="pwa-header shrink-0 border-b border-white/[0.06] bg-[#060d16]/95 min-[780px]:bg-[#060d16]/90 min-[780px]:backdrop-blur-md min-[780px]:sticky min-[780px]:top-0 z-40">
+        <div className="pwa-header-inner max-w-[960px] mx-auto px-4 min-[780px]:px-5 flex items-center gap-3 min-w-0">
+          <Link
+            to="/app"
+            aria-label="Cadence"
+            className="relative z-10 inline-flex items-center shrink-0 rounded-full py-1"
+          >
             <Wordmark size="md" />
           </Link>
           <span className="hidden sm:inline text-white/15" aria-hidden="true">
@@ -2436,52 +2970,100 @@ export default function App() {
             </span>
           )}
         </div>
+        <MobilePageProgress
+          progress={swipeNav.swipeProgress}
+          step={Math.max(
+            1,
+            APP_SWIPE_ROUTES.indexOf(pathname as AppSwipeRoute) + 1,
+          )}
+          total={APP_SWIPE_ROUTES.length}
+          ariaLabel={extra.pageProgressAria(
+            Math.max(
+              1,
+              APP_SWIPE_ROUTES.indexOf(pathname as AppSwipeRoute) + 1,
+            ),
+            APP_SWIPE_ROUTES.length,
+          )}
+        />
       </header>
 
       {/* Navigation desktop (horizontale sticky sous le header) */}
-      <DesktopNavBar extra={extra} />
+      <DesktopNavBar
+        extra={extra}
+        onNavigate={(to) => navigateWithTransition(to, 'tab')}
+      />
 
       {/* Zone de contenu scrollable sur mobile (le scroll se fait ici, pas sur le document) */}
       <div
-        ref={mainContentRef}
+        ref={attachMainContentRef}
         id="main-content"
         className="app-scroll-area flex-1 min-h-0 w-full"
       >
-        <div className="w-full max-w-[960px] mx-auto px-4 min-[780px]:px-5 py-6 pb-8 min-[780px]:pb-16">
+        <div
+          style={swipeNav.containerStyle}
+          className="w-full max-w-[960px] mx-auto px-4 min-[780px]:px-5 py-6 pb-8 min-[780px]:pb-16"
+        >
           <Suspense fallback={<PageSkeleton />}>
-          {pathname === '/stats' ? (
-            <StatsPage habits={habits} lang={lang} t={t} extra={extra} />
-          ) : pathname === '/settings' ? (
-            <SettingsPage
-              user={user}
-              lang={lang}
-              t={t}
-              extra={extra}
-              marketing={marketingCopy}
-              reminder={userStore.reminder}
-              reminderPermission={reminderApi.permission}
-              nextReminderLabel={reminderApi.nextReminderLabel}
-              isNotificationSupported={reminderApi.isSupported}
-              isStandalone={reminderApi.isStandalone}
-              iosUnsupported={reminderApi.iosUnsupported}
-              needsIosInstall={reminderApi.needsIosInstall}
-              importShakeError={importShakeError}
-              isDeletingAll={isDeletingAll}
-              reminderTimeError={reminderTimeError}
-              archivedHabits={archivedHabits}
-              onChangeLang={handleLanguageChange}
-              onToggleReminder={handleToggleReminder}
-              onRetryReminderPermission={handleRetryReminderPermission}
-              onChangeReminderTime={handleReminderTimeChange}
-              onRestoreHabit={handleRestoreHabit}
-              onExport={handleExportJson}
-              onExportCsv={handleExportCsv}
-              onTriggerImport={() => importInputRef.current?.click()}
-              onDeleteAll={handleDeleteAllHabits}
-              onLogout={handleLogout}
-            />
-          ) : (
-            <main className="page-transition space-y-4">
+            <div key={pathname} className={pageTransitionClass}>
+              {pathname === '/stats' ? (
+                <StatsPage habits={habits} lang={lang} t={t} extra={extra} />
+              ) : pathname === '/settings' ? (
+                <SettingsPage
+                  user={user}
+                  lang={lang}
+                  t={t}
+                  extra={extra}
+                  marketing={marketingCopy}
+                  reminder={userStore.reminder}
+                  reminderPermission={reminderApi.permission}
+                  nextReminderLabel={reminderApi.nextReminderLabel}
+                  isNotificationSupported={reminderApi.isSupported}
+                  isStandalone={reminderApi.isStandalone}
+                  iosUnsupported={reminderApi.iosUnsupported}
+                  needsIosInstall={reminderApi.needsIosInstall}
+                  importShakeError={importShakeError}
+                  isDeletingAll={isDeletingAll}
+                  reminderTimeError={reminderTimeError}
+                  archivedHabits={archivedHabits}
+                  onChangeLang={handleLanguageChange}
+                  onToggleReminder={handleToggleReminder}
+                  onRetryReminderPermission={handleRetryReminderPermission}
+                  onChangeReminderTime={handleReminderTimeChange}
+                  onRestoreHabit={handleRestoreHabit}
+                  onExport={handleExportJson}
+                  onExportCsv={handleExportCsv}
+                  onTriggerImport={() => importInputRef.current?.click()}
+                  onDeleteAll={handleDeleteAllHabits}
+                  onLogout={handleLogout}
+                />
+              ) : pathname.startsWith('/habit/') ? (
+                <HabitDetailPage
+                  habitId={decodeURIComponent(
+                    pathname.slice('/habit/'.length).split('/')[0] ?? '',
+                  )}
+                  habits={habits}
+                  habitsLoaded={habitsLoaded}
+                  availableCategories={availableCategories}
+                  lang={lang}
+                  t={t}
+                  extra={extra}
+                  onToggleDay={handleToggleDay}
+                  onRenameHabit={handleRenameHabit}
+                  onChangeCategory={handleUpdateHabitCategory}
+                  onChangeRecurrence={handleUpdateHabitRecurrence}
+                  onUpdateNotes={handleUpdateHabitNotes}
+                  onUseFreeze={handleUseFreeze}
+                  onLaunchChallenge={handleLaunchChallenge}
+                  onShare={(target) => {
+                    trackEvent('share_clicked', { habitId: target.id });
+                    setShareTarget(target);
+                  }}
+                  onArchive={handleArchiveHabit}
+                  onRestore={handleRestoreHabit}
+                  onRequestDelete={setPendingDelete}
+                />
+              ) : (
+                <main className="space-y-4">
             {/* Incoming friend challenge banner */}
             {challengeInvite && (
               <section className="surface-card p-5 border-[#5eb3f6]/30 flex flex-wrap items-center justify-between gap-3">
@@ -2504,14 +3086,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleAcceptChallenge}
-                    className="btn-primary h-9 px-4 text-[12px]"
+                    className="btn-primary btn-compact text-[12px] whitespace-nowrap"
                   >
                     {t.challengeYes}
                   </button>
                   <button
                     type="button"
                     onClick={clearChallengeUrl}
-                    className="btn-secondary h-9 px-4 text-[12px]"
+                    className="btn-secondary btn-compact text-[12px] whitespace-nowrap"
                   >
                     {t.challengeNo}
                   </button>
@@ -2548,7 +3130,7 @@ export default function App() {
                       <p className="text-[14px] font-semibold text-[#f8fafc] tabular-nums">
                         {extra.todaySummaryLabel(doneToday, totalHabits)}
                       </p>
-                      <p className="text-[12px] text-[#7cc4ff] inline-flex items-center gap-1 tabular-nums">
+                      <p className="text-[12px] text-[var(--accent-amber)] inline-flex items-center gap-1 tabular-nums">
                         <Flame className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                         <span>{extra.todaySummaryStreak(longestActiveStreak)}</span>
                       </p>
@@ -2557,7 +3139,7 @@ export default function App() {
                       type="button"
                       disabled={uncheckedTodayCount === 0}
                       onClick={() => setConfirmCheckAll(true)}
-                      className="btn-secondary h-8 px-3 text-[12px] inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0"
+                      className="btn-secondary btn-compact text-[12px] inline-flex items-center gap-1.5 disabled:opacity-45 shrink-0 whitespace-nowrap"
                     >
                       <CheckCheck className="w-3.5 h-3.5 text-[#5eb3f6]" strokeWidth={1.75} aria-hidden="true" />
                       <span>{extra.checkAllBtn}</span>
@@ -2576,7 +3158,9 @@ export default function App() {
                       style={{
                         width: `${pctToday}%`,
                         background:
-                          'linear-gradient(90deg, rgba(74,159,232,0.85), #7cc4ff)',
+                          pctToday === 100
+                            ? 'linear-gradient(90deg, #4ade80, #86efac)'
+                            : 'linear-gradient(90deg, rgba(74,159,232,0.85), #7cc4ff)',
                       }}
                     />
                   </div>
@@ -2588,74 +3172,195 @@ export default function App() {
                 <div className="min-w-0 space-y-3">
                   <ShakeWrapper
                     trigger={addHabitShakeError}
-                    className="rounded-[14px]"
+                    className="rounded-[16px]"
                   >
                     <form
                       onSubmit={handleAddHabit}
                       noValidate
-                      className="surface-card p-3 flex gap-2"
+                      className="surface-card p-3 space-y-2.5"
                     >
-                      <EmojiPicker
-                        value={selectedEmoji}
-                        onChange={setSelectedEmoji}
-                        ariaLabel={extra.pickEmojiAria}
-                        randomLabel={extra.emojiRandomLabel}
-                      />
-                      <label className="sr-only" htmlFor="habit-input">
-                        {t.newHabitPlaceholder}
-                      </label>
-                      <input
-                        ref={habitInputRef}
-                        id="habit-input"
-                        type="text"
-                        value={newHabitName}
-                        onChange={(e) => setNewHabitName(e.target.value)}
-                        placeholder={t.newHabitPlaceholder}
-                        maxLength={HABIT_NAME_MAX}
-                        className="input-field flex-1 min-w-0 h-[40px] px-3.5 text-[14px]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={isSaving}
-                        aria-label={t.addHabitAria}
-                        className="btn-primary w-[44px] h-[40px] flex items-center justify-center shrink-0 disabled:opacity-50"
+                      <div className="flex items-center gap-2">
+                        <label className="sr-only" htmlFor="habit-input">
+                          {t.newHabitPlaceholder}
+                        </label>
+                        <input
+                          ref={habitInputRef}
+                          id="habit-input"
+                          type="text"
+                          value={newHabitName}
+                          onChange={(e) => setNewHabitName(e.target.value)}
+                          placeholder={t.newHabitPlaceholder}
+                          maxLength={HABIT_NAME_MAX}
+                          className="input-field flex-1 min-w-0 h-[44px] px-3.5 text-[14px]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={isSaving}
+                          aria-label={t.addHabitAria}
+                          className="btn-primary w-[44px] h-[44px] !p-0 flex items-center justify-center shrink-0 disabled:opacity-50"
+                        >
+                          <Plus
+                            className="w-5 h-5"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </div>
+
+                      {/* Sélecteur de récurrence entièrement libre (7 types) */}
+                      <div data-swipe-ignore="true" className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            aria-expanded={showCreateRecurrence}
+                            onClick={() => setShowCreateRecurrence((v) => !v)}
+                            className={`btn-press h-8 px-3 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap ${
+                              newHabitRecurrence.type !== 'daily' ||
+                              showCreateRecurrence
+                                ? 'bg-[#5eb3f6]/18 text-[#7cc4ff] border-[#5eb3f6]/45'
+                                : 'bg-white/[0.04] text-white/65 border-white/[0.08] hover:text-white'
+                            }`}
+                          >
+                            <Repeat
+                              className="w-3.5 h-3.5 shrink-0"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {formatRecurrenceLabel(
+                                newHabitRecurrence,
+                                t,
+                                extra,
+                              )}
+                            </span>
+                          </button>
+                        </div>
+
+                        {showCreateRecurrence && (
+                          <div className="p-3 rounded-[12px] bg-[#060d16]/85 border border-white/[0.08] animate-fade-in">
+                            <RecurrencePicker
+                              value={newHabitRecurrence}
+                              t={t}
+                              extra={extra}
+                              compact
+                              onChange={setNewHabitRecurrence}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Champ texte libre pour la catégorie / tag (autocomplete sur tags existants) */}
+                      <div
+                        data-swipe-ignore="true"
+                        className="flex items-center gap-2"
                       >
-                        <Plus
-                          className="w-5 h-5"
+                        <Tag
+                          className="w-3.5 h-3.5 text-white/40 shrink-0"
                           strokeWidth={1.75}
                           aria-hidden="true"
                         />
-                      </button>
+                        <input
+                          type="text"
+                          list="cadence-user-categories"
+                          value={newHabitCategory}
+                          onChange={(e) => setNewHabitCategory(e.target.value)}
+                          maxLength={MAX_CATEGORY_LENGTH}
+                          placeholder={extra.categoryCustomPlaceholder}
+                          aria-label={extra.categorySelectAria}
+                          className="input-field flex-1 min-w-0 h-8 px-3 text-[12px]"
+                        />
+                        <datalist id="cadence-user-categories">
+                          {availableCategories.map((cat) => (
+                            <option key={cat} value={cat} />
+                          ))}
+                        </datalist>
+                      </div>
                     </form>
                   </ShakeWrapper>
 
-                  {totalHabits > 1 && (
-                    <div className="flex items-center justify-end gap-2">
-                      <label
-                        htmlFor="habit-sort-select"
-                        className="inline-flex items-center gap-1.5 text-[12px] text-white/50"
-                      >
-                        <ArrowUpDown className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>{extra.sortLabel}</span>
-                      </label>
-                      <select
-                        id="habit-sort-select"
-                        value={sortMode}
-                        onChange={(e) =>
-                          handleSortChange(e.target.value as HabitSortMode)
-                        }
-                        className="input-field h-8 px-2.5 text-[12px] bg-[#0d1a2b]"
-                      >
-                        <option value="created" className="bg-[#0d1a2b]">
-                          {extra.sortCreated}
-                        </option>
-                        <option value="streak" className="bg-[#0d1a2b]">
-                          {extra.sortStreak}
-                        </option>
-                        <option value="alpha" className="bg-[#0d1a2b]">
-                          {extra.sortAlpha}
-                        </option>
-                      </select>
+                  {/* Onglets de filtre dynamiques (basés uniquement sur les tags créés par l'utilisateur) + tri */}
+                  {totalHabits > 0 && (availableCategories.length > 0 || totalHabits > 1) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {availableCategories.length > 0 && (
+                        <div
+                          role="tablist"
+                          aria-label={extra.categoryFilterAria}
+                          data-swipe-ignore="true"
+                          className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5"
+                        >
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={categoryFilter === 'all'}
+                            onClick={() => setCategoryFilter('all')}
+                            className={`btn-press h-8 px-3 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                              categoryFilter === 'all'
+                                ? 'bg-[#5eb3f6]/18 text-[#7cc4ff] border border-[#5eb3f6]/40'
+                                : 'bg-white/[0.04] text-white/60 border border-white/[0.08] hover:text-white'
+                            }`}
+                          >
+                            <span>{extra.categoryFilterAll}</span>
+                            <span className="text-[11px] opacity-75 tabular-nums">
+                              {totalHabits}
+                            </span>
+                          </button>
+                          {availableCategories.map((cat) => {
+                            const active = categoryFilter === cat;
+                            const count = categoryCounts[cat] ?? 0;
+                            return (
+                              <button
+                                key={cat}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                onClick={() => setCategoryFilter(cat)}
+                                className={`btn-press h-8 px-3 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                                  active
+                                    ? 'bg-[#a78bfa]/20 text-[#ddd6fe] border border-[#a78bfa]/45'
+                                    : 'bg-white/[0.04] text-white/60 border border-white/[0.08] hover:text-white'
+                                }`}
+                              >
+                                <span>{cat}</span>
+                                {count > 0 && (
+                                  <span className="text-[11px] opacity-75 tabular-nums">
+                                    {count}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {totalHabits > 1 && (
+                        <div className="flex items-center gap-2 ms-auto shrink-0">
+                          <label
+                            htmlFor="habit-sort-select"
+                            className="inline-flex items-center gap-1.5 text-[12px] text-white/50"
+                          >
+                            <ArrowUpDown className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{extra.sortLabel}</span>
+                          </label>
+                          <select
+                            id="habit-sort-select"
+                            value={sortMode}
+                            onChange={(e) =>
+                              handleSortChange(e.target.value as HabitSortMode)
+                            }
+                            className="input-field h-8 px-2.5 text-[12px] bg-[#0d1a2b]"
+                          >
+                            <option value="created" className="bg-[#0d1a2b]">
+                              {extra.sortCreated}
+                            </option>
+                            <option value="streak" className="bg-[#0d1a2b]">
+                              {extra.sortStreak}
+                            </option>
+                            <option value="alpha" className="bg-[#0d1a2b]">
+                              {extra.sortAlpha}
+                            </option>
+                          </select>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -2683,32 +3388,45 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => habitInputRef.current?.focus()}
-                        className="btn-primary h-9 px-4 mt-1 inline-flex items-center gap-1.5 text-[13px]"
+                        className="btn-primary btn-compact mt-1 inline-flex items-center gap-1.5 text-[13px]"
                       >
                         <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
                         <span>{extra.emptyHabitsCta}</span>
                       </button>
                     </div>
+                  ) : filteredHabits.length === 0 ? (
+                    <div className="surface-card text-center py-10 px-5 flex flex-col items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[var(--accent-lavender)]">
+                        <Tag
+                          className="w-4 h-4"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="text-[13px] text-white/65">
+                        {extra.categoryEmptyFiltered}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setCategoryFilter('all')}
+                        className="btn-secondary btn-compact text-[12px]"
+                      >
+                        {extra.categoryResetFilterBtn}
+                      </button>
+                    </div>
                   ) : (
                     <div className="space-y-3">
-                      {sortedHabits.map((habit, idx) => (
+                      {filteredHabits.map((habit, idx) => (
                         <HabitCard
                           key={habit.id}
                           habit={habit}
                           index={idx}
-                          today={today}
                           last7Days={last7Days}
                           t={t}
+                          extra={extra}
+                          isJustAdded={habit.id === recentlyAddedId}
+                          isExiting={habit.id === exitingHabitId}
                           onToggleDay={handleToggleDay}
-                          onUseFreeze={handleUseFreeze}
-                          onLaunchChallenge={handleLaunchChallenge}
-                          onShare={(target) => {
-                            trackEvent('share_clicked', { habitId: target.id });
-                            setShareTarget(target);
-                          }}
-                          onArchive={handleArchiveHabit}
-                          archiveLabel={extra.archiveBtn}
-                          archiveAria={extra.archiveAria(habit.name)}
                           onRequestDelete={setPendingDelete}
                         />
                       ))}
@@ -2751,9 +3469,10 @@ export default function App() {
             <div className="hidden min-[780px]:block space-y-4">
               <section
                 onMouseMove={insightsSpotlight.onMouseMove}
-                className="surface-card spotlight-card p-5"
+                className="surface-card surface-card-lavender spotlight-card p-5"
               >
-                <h2 className="section-label mb-3">
+                <h2 className="section-label mb-3 flex items-center gap-2">
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--accent-lavender)]" strokeWidth={1.75} aria-hidden="true" />
                   <TextScramble
                     text={t.insightsTitle}
                     duration={800}
@@ -2811,9 +3530,10 @@ export default function App() {
                 ]}
               />
             </div>
-            </main>
-          )}
-        </Suspense>
+                </main>
+              )}
+            </div>
+          </Suspense>
 
           <footer className="text-center text-white/40 text-[12px] mt-8">
             {t.footer}
@@ -2821,8 +3541,11 @@ export default function App() {
         </div>
       </div>
 
-      {/* Navigation mobile (shrink-0 en bas du shell 100dvh, toujours visible dès la 1re frame) */}
-      <MobileNavBar extra={extra} />
+      {/* Navigation mobile (Liquid Glass flex-shrink-0 en bas du shell 100dvh) */}
+      <MobileNavBar
+        extra={extra}
+        onNavigate={(to) => navigateWithTransition(to, 'tab')}
+      />
 
       {/* Modals */}
       {pendingDelete && (
@@ -2883,7 +3606,7 @@ export default function App() {
                 type="button"
                 disabled={isCheckingAll}
                 onClick={() => setConfirmCheckAll(false)}
-                className="btn-secondary h-9 px-4 text-[13px]"
+                className="btn-secondary btn-compact text-[13px]"
               >
                 {t.cancel}
               </button>
@@ -2891,7 +3614,7 @@ export default function App() {
                 type="button"
                 disabled={isCheckingAll}
                 onClick={handleCheckAllToday}
-                className="btn-primary h-9 px-4 text-[13px] disabled:opacity-60"
+                className="btn-primary btn-compact text-[13px] disabled:opacity-60"
               >
                 {extra.checkAllConfirmYes}
               </button>
@@ -2900,28 +3623,52 @@ export default function App() {
         </div>
       )}
 
-      {/* Toast notification (avec action optionnelle Annuler) */}
+      {/* Toast notification Liquid Glass (avec action optionnelle Annuler) */}
       {toastState && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] min-[780px]:bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-[10px] bg-[#13243a] border border-white/[0.1] text-[12px] font-medium text-[#f8fafc] shadow-2xl whitespace-nowrap max-w-[92vw] flex items-center gap-2.5"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] min-[780px]:bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[92vw]"
         >
-          <span className="truncate">{toastState.message}</span>
-          {toastState.actionLabel && toastState.onAction && (
-            <>
-              <span aria-hidden="true" className="text-white/30">
-                ·
-              </span>
-              <button
-                type="button"
-                onClick={toastState.onAction}
-                className="text-[#7cc4ff] hover:text-white font-semibold underline underline-offset-2 shrink-0"
-              >
-                {toastState.actionLabel}
-              </button>
-            </>
-          )}
+          <div
+            className={`liquid-glass-toast animate-toast-in px-5 py-2.5 rounded-full text-[12px] font-medium text-[#f8fafc] whitespace-nowrap flex items-center gap-2.5 ${
+              toastState.tone === 'warning'
+                ? '!border-[var(--accent-coral)]/45'
+                : toastState.tone === 'success'
+                  ? '!border-[var(--accent-mint)]/40'
+                  : ''
+            }`}
+          >
+            {toastState.tone === 'warning' && (
+              <AlertCircle
+                className="w-4 h-4 text-[var(--accent-coral)] shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            )}
+            {toastState.tone === 'success' && (
+              <Check
+                className="w-4 h-4 text-[var(--accent-mint)] shrink-0"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            )}
+            <span className="truncate">{toastState.message}</span>
+            {toastState.actionLabel && toastState.onAction && (
+              <>
+                <span aria-hidden="true" className="text-white/30">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  onClick={toastState.onAction}
+                  className="text-[#7cc4ff] hover:text-white font-semibold underline underline-offset-2 shrink-0"
+                >
+                  {toastState.actionLabel}
+                </button>
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

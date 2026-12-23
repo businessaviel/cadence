@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import type { Habit } from '../types';
 import type { LangCode, Translations } from '../i18n';
-import { isHabitDoneOn, localDateKey, shiftedDate } from '../utils/habits';
+import { isHabitDoneOn, isHabitDueOn, localDateKey, shiftedDate } from '../utils/habits';
 import { useSpotlight } from '../hooks/useSpotlight';
 import { TextScramble } from './TextScramble';
 
@@ -9,6 +9,7 @@ interface HeatmapProps {
   habits: Habit[];
   lang: LangCode;
   t: Translations;
+  title?: string;
 }
 
 // 5 levels of blue from darkest to lightest (plus transparent/subtle 0%)
@@ -32,7 +33,7 @@ interface HeatCell {
   isEmpty?: boolean;
 }
 
-export function Heatmap({ habits, lang, t }: HeatmapProps) {
+export function Heatmap({ habits, lang, t, title }: HeatmapProps) {
   const [range, setRange] = useState<90 | 365>(90);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const spotlight = useSpotlight<HTMLElement>();
@@ -60,9 +61,12 @@ export function Heatmap({ habits, lang, t }: HeatmapProps) {
     for (let i = range - 1; i >= 0; i -= 1) {
       const d = shiftedDate(-i);
       const key = localDateKey(d);
-      const total = habits.length;
+      const dueHabits = habits.filter(
+        (h) => isHabitDueOn(h, key) || isHabitDoneOn(h, key),
+      );
+      const total = dueHabits.length;
       const done =
-        total > 0 ? habits.filter((h) => isHabitDoneOn(h, key)).length : 0;
+        total > 0 ? dueHabits.filter((h) => isHabitDoneOn(h, key)).length : 0;
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
       raw.push({
         key,
@@ -138,28 +142,31 @@ export function Heatmap({ habits, lang, t }: HeatmapProps) {
     ? flatCells.find((c) => c.key === hoveredKey) ?? null
     : null;
 
+  const resolvedTitle =
+    title ?? (range === 90 ? t.heatmapTitle90 : t.heatmapTitle365);
+
   return (
     <section
       onMouseMove={spotlight.onMouseMove}
       className="surface-card spotlight-card p-5 mb-4"
-      aria-label={range === 90 ? t.heatmapTitle90 : t.heatmapTitle365}
+      aria-label={resolvedTitle}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="section-label">
           <TextScramble
-            text={range === 90 ? t.heatmapTitle90 : t.heatmapTitle365}
+            text={resolvedTitle}
             duration={800}
             triggerOnScroll
           />
         </h2>
-        <div className="flex items-center gap-0.5 p-0.5 rounded-[10px] bg-[#060d16] border border-white/[0.06]">
+        <div className="flex items-center gap-1 p-1 rounded-full bg-[#060d16] border border-white/[0.06]">
           {([90, 365] as const).map((r) => (
             <button
               key={r}
               type="button"
               onClick={() => setRange(r)}
               aria-pressed={range === r}
-              className={`btn-press h-7 px-2.5 rounded-[8px] text-[11px] font-medium tabular-nums whitespace-nowrap ${
+              className={`btn-press h-7 px-3 rounded-full text-[11px] font-medium tabular-nums whitespace-nowrap ${
                 range === r
                   ? 'bg-[#13243a] text-[#f8fafc] border border-white/[0.08]'
                   : 'bg-transparent text-white/50 border border-transparent hover:text-white/80'
@@ -173,7 +180,11 @@ export function Heatmap({ habits, lang, t }: HeatmapProps) {
       </div>
 
       <div>
-        <div className="overflow-x-auto pb-1" dir="ltr">
+        <div
+          className="overflow-x-auto pb-1"
+          dir="ltr"
+          data-swipe-ignore="true"
+        >
           <div className="inline-flex flex-col gap-1.5 min-w-fit">
             {/* Month labels row */}
             <div className="flex items-center gap-[3px] pl-[18px] h-3.5 relative">
@@ -222,12 +233,16 @@ export function Heatmap({ habits, lang, t }: HeatmapProps) {
                           type="button"
                           onMouseEnter={() => setHoveredKey(cell.key)}
                           onFocus={() => setHoveredKey(cell.key)}
-                          aria-label={t.heatmapTooltip(
-                            cell.dateLabel,
-                            cell.done,
-                            cell.total,
-                            cell.pct,
-                          )}
+                          aria-label={
+                            cell.total > 0
+                              ? t.heatmapTooltip(
+                                  cell.dateLabel,
+                                  cell.done,
+                                  cell.total,
+                                  cell.pct,
+                                )
+                              : cell.dateLabel
+                          }
                           className="heatmap-cell-stagger w-[12px] h-[12px] rounded-[3px] border border-white/[0.04] transition-colors duration-150"
                           style={
                             {
@@ -249,12 +264,14 @@ export function Heatmap({ habits, lang, t }: HeatmapProps) {
         <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-white/48 min-h-[18px]">
           <span className="truncate tabular-nums">
             {hoveredCell
-              ? t.heatmapTooltip(
-                  hoveredCell.dateLabel,
-                  hoveredCell.done,
-                  hoveredCell.total,
-                  hoveredCell.pct,
-                )
+              ? hoveredCell.total > 0
+                ? t.heatmapTooltip(
+                    hoveredCell.dateLabel,
+                    hoveredCell.done,
+                    hoveredCell.total,
+                    hoveredCell.pct,
+                  )
+                : hoveredCell.dateLabel
               : ''}
           </span>
           <div className="flex items-center gap-1 shrink-0">

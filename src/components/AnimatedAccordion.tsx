@@ -127,7 +127,7 @@ export function AnimatedAccordion({
 
   return (
     <div
-      className={`rounded-[14px] border border-white/[0.06] bg-[#0d1a2b] divide-y divide-white/[0.06] overflow-hidden ${className}`}
+      className={`surface-card divide-y divide-white/[0.06] overflow-hidden ${className}`}
     >
       {items.map((item, idx) => {
         const isOpen = openIds.includes(item.id);

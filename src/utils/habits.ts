@@ -3,9 +3,12 @@ import type {
   Habit,
   InsightItem,
   ParsedImportHabit,
+  Recurrence,
   UserSyncState,
 } from '../types';
 import type { LangCode, Translations } from '../i18n';
+import type { AppExtraCopy } from '../i18nApp';
+import { emojiToLucideIconName } from '../components/HabitIcon';
 
 export const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const REMINDER_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -13,6 +16,11 @@ export const MAX_FREEZES = 3;
 export const MAX_IMPORT_HABITS = 200;
 export const MAX_IMPORT_FILE_BYTES = 512 * 1024;
 export const MAX_IMPORT_JSON_DEPTH = 6;
+export const MAX_CATEGORY_LENGTH = 24;
+export const MIN_WEEKLY_TARGET = 1;
+export const MAX_WEEKLY_TARGET = 7;
+export const DEFAULT_WEEKLY_TARGET = 7;
+export const MAX_NOTES_LENGTH = 500;
 
 /**
  * Supprime les caractères de contrôle ASCII et tronque à la longueur maximale autorisée.
@@ -20,6 +28,25 @@ export const MAX_IMPORT_JSON_DEPTH = 6;
 export function sanitizeControlChars(value: string, maxLen?: number): string {
   const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, '').trim();
   return typeof maxLen === 'number' ? cleaned.slice(0, maxLen) : cleaned;
+}
+
+/**
+ * Nettoie les notes personnelles (conserve les retours à la ligne, max 500 caractères).
+ */
+export function sanitizeHabitNotes(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const normalized = raw
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '');
+  return normalized.slice(0, MAX_NOTES_LENGTH);
+}
+
+/**
+ * Normalise une catégorie ou un tag libre d'habitude (max 24 caractères).
+ */
+export function normalizeHabitCategory(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return sanitizeControlChars(raw, MAX_CATEGORY_LENGTH);
 }
 
 /**
@@ -88,18 +115,488 @@ export function isHabitDoneOn(habit: Habit, dateKey: string): boolean {
 }
 
 /**
- * Calculates active consecutive streak honoring both completedDates
- * and protectedDates (Streak Freeze).
+ * Normalise un objectif hebdomadaire hérité (entier de 1 à 7, 7 par défaut).
+ */
+export function normalizeWeeklyTarget(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return DEFAULT_WEEKLY_TARGET;
+  }
+  return Math.max(MIN_WEEKLY_TARGET, Math.min(MAX_WEEKLY_TARGET, Math.round(raw)));
+}
+
+function clampInt(raw: unknown, min: number, max: number, fallback: number): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+function sanitizeNumberList(raw: unknown, min: number, max: number): number[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<number>();
+  for (const item of raw) {
+    if (typeof item === 'number' && Number.isFinite(item)) {
+      const n = Math.round(item);
+      if (n >= min && n <= max) seen.add(n);
+    }
+  }
+  return Array.from(seen).sort((a, b) => a - b);
+}
+
+/**
+ * Normalise une récurrence libre (7 variantes) avec migration automatique
+ * depuis l'ancien champ `weeklyTarget`.
+ */
+export function normalizeRecurrence(
+  raw: unknown,
+  legacyWeeklyTarget?: unknown,
+): Recurrence {
+  if (raw && typeof raw === 'object') {
+    const obj = raw as Record<string, unknown>;
+    switch (obj.type) {
+      case 'daily':
+        return { type: 'daily' };
+      case 'weekly': {
+        const times = clampInt(obj.times, 1, 7, 3);
+        return times === 7 ? { type: 'daily' } : { type: 'weekly', times };
+      }
+      case 'monthly':
+        return { type: 'monthly', times: clampInt(obj.times, 1, 31, 4) };
+      case 'everyNWeeks':
+        return { type: 'everyNWeeks', n: clampInt(obj.n, 1, 52, 2) };
+      case 'everyNDays': {
+        const n = clampInt(obj.n, 1, 365, 2);
+        return n === 1 ? { type: 'daily' } : { type: 'everyNDays', n };
+      }
+      case 'specificWeekdays': {
+        const days = sanitizeNumberList(obj.days, 0, 6);
+        if (days.length === 7) return { type: 'daily' };
+        if (days.length > 0) return { type: 'specificWeekdays', days };
+        return { type: 'daily' };
+      }
+      case 'specificMonthDays': {
+        const days = sanitizeNumberList(obj.days, 1, 31);
+        if (days.length > 0) return { type: 'specificMonthDays', days };
+        return { type: 'monthly', times: 1 };
+      }
+      default:
+        break;
+    }
+  }
+  const legacy = normalizeWeeklyTarget(legacyWeeklyTarget);
+  if (legacy < MAX_WEEKLY_TARGET) {
+    return { type: 'weekly', times: legacy };
+  }
+  return { type: 'daily' };
+}
+
+export function getHabitRecurrence(habit: Pick<Habit, 'recurrence' | 'weeklyTarget'>): Recurrence {
+  return normalizeRecurrence(habit.recurrence, habit.weeklyTarget);
+}
+
+/** Convertit une date locale YYYY-MM-DD en Date midi local. */
+function dateFromKey(dateKey: string): Date {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0, 0);
+}
+
+/** Date d'ancrage d'une habitude pour les intervalles (everyNDays / everyNWeeks). */
+function getHabitAnchorKey(habit: Habit): string {
+  let anchor = habit.createdAtMs > 0 ? localDateKey(new Date(habit.createdAtMs)) : todayKey();
+  const keys = [
+    ...Object.keys(habit.completedDates).filter((k) => habit.completedDates[k]),
+    ...Object.keys(habit.protectedDates).filter((k) => habit.protectedDates[k]),
+  ];
+  for (const k of keys) {
+    if (DATE_KEY_PATTERN.test(k) && k < anchor) anchor = k;
+  }
+  return anchor;
+}
+
+/**
+ * Retourne les 7 clés YYYY-MM-DD (lundi -> dimanche) de la semaine demandée
+ * (0 = semaine en cours, -1 = semaine précédente, etc.).
+ */
+export function getWeekDateKeys(weekOffset = 0): string[] {
+  const now = shiftedDate(0);
+  const dowFromMon = (now.getDay() + 6) % 7;
+  const mondayOffset = -dowFromMon + weekOffset * 7;
+  const keys: string[] = [];
+  for (let i = 0; i < 7; i += 1) {
+    keys.push(localDateKey(shiftedDate(mondayOffset + i)));
+  }
+  return keys;
+}
+
+/** Retourne toutes les clés YYYY-MM-DD du mois calendaire (0 = mois courant). */
+export function getMonthDateKeys(monthOffset = 0): string[] {
+  const now = shiftedDate(0);
+  const year = now.getFullYear();
+  const month = now.getMonth() + monthOffset;
+  const first = new Date(year, month, 1, 12, 0, 0, 0);
+  const targetMonth = first.getMonth();
+  const keys: string[] = [];
+  const cursor = new Date(first.getTime());
+  while (cursor.getMonth() === targetMonth) {
+    keys.push(localDateKey(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return keys;
+}
+
+/** Indique si une habitude est prévue à la date donnée selon sa récurrence. */
+export function isHabitDueOn(habit: Habit, dateKey: string): boolean {
+  const rec = getHabitRecurrence(habit);
+  switch (rec.type) {
+    case 'daily':
+    case 'weekly':
+    case 'monthly':
+      return true;
+    case 'everyNDays': {
+      const anchor = getHabitAnchorKey(habit);
+      const diff = daysBetween(anchor, dateKey);
+      return ((diff % rec.n) + rec.n) % rec.n === 0;
+    }
+    case 'everyNWeeks': {
+      const anchor = getHabitAnchorKey(habit);
+      const interval = rec.n * 7;
+      const diff = daysBetween(anchor, dateKey);
+      return ((diff % interval) + interval) % interval === 0;
+    }
+    case 'specificWeekdays': {
+      const d = dateFromKey(dateKey);
+      return rec.days.includes(d.getDay());
+    }
+    case 'specificMonthDays': {
+      const d = dateFromKey(dateKey);
+      return rec.days.includes(d.getDate());
+    }
+  }
+}
+
+export interface RecurrenceProgress {
+  done: number;
+  target: number;
+  period: 'day' | 'week' | 'month' | 'interval';
+  met: boolean;
+  isDaily: boolean;
+  percentage: number;
+}
+
+/**
+ * Calcule la progression dans la période courante adaptée à la récurrence.
+ */
+export function computeRecurrenceProgress(habit: Habit): RecurrenceProgress {
+  const rec = getHabitRecurrence(habit);
+  const today = todayKey();
+
+  if (rec.type === 'daily') {
+    const done = isHabitDoneOn(habit, today) ? 1 : 0;
+    return {
+      done,
+      target: 1,
+      period: 'day',
+      met: done >= 1,
+      isDaily: true,
+      percentage: done * 100,
+    };
+  }
+
+  if (rec.type === 'weekly') {
+    const done = getWeekDateKeys(0).filter((k) => isHabitDoneOn(habit, k)).length;
+    const target = rec.times;
+    return {
+      done,
+      target,
+      period: 'week',
+      met: done >= target,
+      isDaily: false,
+      percentage: Math.min(100, Math.round((done / target) * 100)),
+    };
+  }
+
+  if (rec.type === 'monthly') {
+    const done = getMonthDateKeys(0).filter((k) => isHabitDoneOn(habit, k)).length;
+    const target = rec.times;
+    return {
+      done,
+      target,
+      period: 'month',
+      met: done >= target,
+      isDaily: false,
+      percentage: Math.min(100, Math.round((done / target) * 100)),
+    };
+  }
+
+  if (rec.type === 'specificWeekdays') {
+    const weekKeys = getWeekDateKeys(0);
+    const scheduled = weekKeys.filter((k) => rec.days.includes(dateFromKey(k).getDay()));
+    const done = scheduled.filter((k) => isHabitDoneOn(habit, k)).length;
+    const target = Math.max(1, scheduled.length);
+    return {
+      done,
+      target,
+      period: 'week',
+      met: done >= target,
+      isDaily: false,
+      percentage: Math.min(100, Math.round((done / target) * 100)),
+    };
+  }
+
+  if (rec.type === 'specificMonthDays') {
+    const monthKeys = getMonthDateKeys(0);
+    const scheduled = monthKeys.filter((k) => rec.days.includes(dateFromKey(k).getDate()));
+    const done = scheduled.filter((k) => isHabitDoneOn(habit, k)).length;
+    const target = Math.max(1, scheduled.length);
+    return {
+      done,
+      target,
+      period: 'month',
+      met: done >= target,
+      isDaily: false,
+      percentage: Math.min(100, Math.round((done / target) * 100)),
+    };
+  }
+
+  // everyNDays / everyNWeeks
+  const span = rec.type === 'everyNWeeks' ? rec.n * 7 : rec.n;
+  const anchor = getHabitAnchorKey(habit);
+  const elapsed = Math.max(0, daysBetween(anchor, today));
+  const cycleStartOffset = elapsed % span;
+  let done = 0;
+  for (let i = 0; i <= cycleStartOffset; i += 1) {
+    if (isHabitDoneOn(habit, localDateKey(shiftedDate(-i)))) {
+      done = 1;
+      break;
+    }
+  }
+  return {
+    done,
+    target: 1,
+    period: 'interval',
+    met: done >= 1,
+    isDaily: false,
+    percentage: done * 100,
+  };
+}
+
+/** Compatibilité : progression hebdomadaire pour les vues existantes. */
+export function computeWeeklyProgress(habit: Habit): {
+  done: number;
+  target: number;
+  isCustomWeekly: boolean;
+  met: boolean;
+} {
+  const prog = computeRecurrenceProgress(habit);
+  return {
+    done: prog.done,
+    target: prog.target,
+    isCustomWeekly: !prog.isDaily,
+    met: prog.met,
+  };
+}
+
+/** Indique si un rappel doit inclure cette habitude aujourd'hui. */
+export function isHabitDueForReminder(habit: Habit, dateKey: string): boolean {
+  if (isHabitDoneOn(habit, dateKey)) return false;
+  const rec = getHabitRecurrence(habit);
+  if (rec.type === 'daily') return true;
+  if (rec.type === 'weekly' || rec.type === 'monthly') {
+    return !computeRecurrenceProgress(habit).met;
+  }
+  if (rec.type === 'everyNDays' || rec.type === 'everyNWeeks') {
+    return !computeRecurrenceProgress(habit).met && isHabitDueOn(habit, dateKey);
+  }
+  return isHabitDueOn(habit, dateKey);
+}
+
+/**
+ * Calcule le taux de réussite (0..100%) sur une fenêtre de N jours
+ * adapté au type de récurrence.
+ */
+export function computeHabitRate(habit: Habit, windowDays = 30): number {
+  const rec = getHabitRecurrence(habit);
+  if (rec.type === 'daily') {
+    let done = 0;
+    for (let i = 0; i < windowDays; i += 1) {
+      if (isHabitDoneOn(habit, localDateKey(shiftedDate(-i)))) done += 1;
+    }
+    return Math.min(100, Math.round((done / Math.max(1, windowDays)) * 100));
+  }
+
+  if (rec.type === 'weekly') {
+    let done = 0;
+    for (let i = 0; i < windowDays; i += 1) {
+      if (isHabitDoneOn(habit, localDateKey(shiftedDate(-i)))) done += 1;
+    }
+    const expected = (windowDays / 7) * rec.times;
+    return Math.min(100, Math.round((done / Math.max(1, expected)) * 100));
+  }
+
+  if (rec.type === 'monthly') {
+    let done = 0;
+    for (let i = 0; i < windowDays; i += 1) {
+      if (isHabitDoneOn(habit, localDateKey(shiftedDate(-i)))) done += 1;
+    }
+    const expected = Math.max(1, (windowDays / 30) * rec.times);
+    return Math.min(100, Math.round((done / expected) * 100));
+  }
+
+  if (rec.type === 'everyNDays' || rec.type === 'everyNWeeks') {
+    const span = rec.type === 'everyNWeeks' ? rec.n * 7 : rec.n;
+    let done = 0;
+    for (let i = 0; i < windowDays; i += 1) {
+      if (isHabitDoneOn(habit, localDateKey(shiftedDate(-i)))) done += 1;
+    }
+    const expected = Math.max(1, windowDays / span);
+    return Math.min(100, Math.round((done / expected) * 100));
+  }
+
+  // specificWeekdays / specificMonthDays : uniquement sur les jours planifiés
+  let scheduled = 0;
+  let done = 0;
+  for (let i = 0; i < windowDays; i += 1) {
+    const key = localDateKey(shiftedDate(-i));
+    if (isHabitDueOn(habit, key)) {
+      scheduled += 1;
+      if (isHabitDoneOn(habit, key)) done += 1;
+    }
+  }
+  if (scheduled === 0) return 0;
+  return Math.min(100, Math.round((done / scheduled) * 100));
+}
+
+/** Formate un libellé court et lisible pour un badge de récurrence. */
+export function formatRecurrenceLabel(
+  rec: Recurrence,
+  t: Translations,
+  extra: AppExtraCopy,
+): string {
+  switch (rec.type) {
+    case 'daily':
+      return extra.recDailyShort;
+    case 'weekly':
+      return extra.recWeeklyShort(rec.times);
+    case 'monthly':
+      return extra.recMonthlyShort(rec.times);
+    case 'everyNWeeks':
+      return extra.recEveryNWeeksShort(rec.n);
+    case 'everyNDays':
+      return extra.recEveryNDaysShort(rec.n);
+    case 'specificWeekdays': {
+      const ordered = [...rec.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+      return ordered.map((d) => t.weekShort[d]).join(', ');
+    }
+    case 'specificMonthDays': {
+      const sorted = [...rec.days].sort((a, b) => a - b);
+      const preview = sorted.slice(0, 4).join(', ');
+      return extra.recMonthDaysShort(
+        sorted.length > 4 ? `${preview}…` : preview,
+      );
+    }
+  }
+}
+
+/**
+ * Calcule la série active en respectant la récurrence de l'habitude.
  */
 export function computeStreak(habit: Habit): number {
-  let streak = 0;
-  let offset = 0;
-  if (!isHabitDoneOn(habit, localDateKey(shiftedDate(0)))) {
-    offset = -1;
+  const rec = getHabitRecurrence(habit);
+  const today = todayKey();
+
+  if (rec.type === 'daily') {
+    let streak = 0;
+    let offset = 0;
+    if (!isHabitDoneOn(habit, localDateKey(shiftedDate(0)))) {
+      offset = -1;
+    }
+    while (isHabitDoneOn(habit, localDateKey(shiftedDate(offset)))) {
+      streak += 1;
+      offset -= 1;
+    }
+    return streak;
   }
-  while (isHabitDoneOn(habit, localDateKey(shiftedDate(offset)))) {
-    streak += 1;
-    offset -= 1;
+
+  if (rec.type === 'weekly') {
+    const thisWeekDone = getWeekDateKeys(0).filter((k) =>
+      isHabitDoneOn(habit, k),
+    ).length;
+    let totalStreak = thisWeekDone;
+    let weekOffset = -1;
+    while (weekOffset >= -520) {
+      const doneInWeek = getWeekDateKeys(weekOffset).filter((k) =>
+        isHabitDoneOn(habit, k),
+      ).length;
+      if (doneInWeek < rec.times) break;
+      totalStreak += doneInWeek;
+      weekOffset -= 1;
+    }
+    return totalStreak;
+  }
+
+  if (rec.type === 'monthly') {
+    const thisMonthDone = getMonthDateKeys(0).filter((k) =>
+      isHabitDoneOn(habit, k),
+    ).length;
+    let totalStreak = thisMonthDone;
+    let monthOffset = -1;
+    while (monthOffset >= -120) {
+      const doneInMonth = getMonthDateKeys(monthOffset).filter((k) =>
+        isHabitDoneOn(habit, k),
+      ).length;
+      if (doneInMonth < rec.times) break;
+      totalStreak += doneInMonth;
+      monthOffset -= 1;
+    }
+    return totalStreak;
+  }
+
+  if (rec.type === 'everyNDays' || rec.type === 'everyNWeeks') {
+    const span = rec.type === 'everyNWeeks' ? rec.n * 7 : rec.n;
+    const anchor = getHabitAnchorKey(habit);
+    const elapsed = Math.max(0, daysBetween(anchor, today));
+    const currentCycleStart = Math.floor(elapsed / span) * span;
+    let streak = 0;
+
+    // Vérifie la fenêtre courante (grâce si non terminée)
+    let currentDone = false;
+    for (let d = currentCycleStart; d <= elapsed; d += 1) {
+      const key = localDateKey(shiftedDate(d - elapsed));
+      if (isHabitDoneOn(habit, key)) {
+        currentDone = true;
+        break;
+      }
+    }
+    if (currentDone) streak += 1;
+
+    let cycleStart = currentCycleStart - span;
+    while (cycleStart >= -3650) {
+      let hit = false;
+      for (let d = cycleStart; d < cycleStart + span; d += 1) {
+        const key = localDateKey(shiftedDate(d - elapsed));
+        if (isHabitDoneOn(habit, key)) {
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) break;
+      streak += 1;
+      cycleStart -= span;
+    }
+    return streak;
+  }
+
+  // specificWeekdays / specificMonthDays
+  let streak = 0;
+  for (let offset = 0; offset >= -1095; offset -= 1) {
+    const key = localDateKey(shiftedDate(offset));
+    if (!isHabitDueOn(habit, key)) continue;
+    const done = isHabitDoneOn(habit, key);
+    if (done) {
+      streak += 1;
+    } else if (offset === 0) {
+      continue; // grâce sur aujourd'hui non encore coché
+    } else {
+      break;
+    }
   }
   return streak;
 }
@@ -117,18 +614,28 @@ export function canFreezeYesterday(habit: Habit): boolean {
 export function computeLifeScore(habits: Habit[]): number {
   if (habits.length === 0) return 0;
   const today = todayKey();
-  const todayDone = habits.filter((h) => isHabitDoneOn(h, today)).length;
+  const todayDone = habits.filter((h) => {
+    if (isHabitDoneOn(h, today)) return true;
+    const prog = computeRecurrenceProgress(h);
+    if (prog.met) return true;
+    return !isHabitDueOn(h, today);
+  }).length;
   const todayPct = (todayDone / habits.length) * 100;
 
-  let weekDone = 0;
-  const totalSlots = habits.length * 7;
-  for (let i = 0; i < 7; i += 1) {
-    const key = localDateKey(shiftedDate(-i));
-    habits.forEach((h) => {
-      if (isHabitDoneOn(h, key)) weekDone += 1;
-    });
-  }
-  const weekPct = totalSlots > 0 ? (weekDone / totalSlots) * 100 : 0;
+  let periodRatioSum = 0;
+  habits.forEach((h) => {
+    const prog = computeRecurrenceProgress(h);
+    if (prog.isDaily) {
+      let done7 = 0;
+      for (let i = 0; i < 7; i += 1) {
+        if (isHabitDoneOn(h, localDateKey(shiftedDate(-i)))) done7 += 1;
+      }
+      periodRatioSum += done7 / 7;
+    } else {
+      periodRatioSum += Math.min(1, prog.done / Math.max(1, prog.target));
+    }
+  });
+  const weekPct = (periodRatioSum / habits.length) * 100;
 
   return Math.round(weekPct * 0.6 + todayPct * 0.4);
 }
@@ -389,11 +896,14 @@ export function validateImportPayload(rawText: string): {
     }
 
     const cleanEmoji =
-      typeof obj.emoji === 'string' ? sanitizeControlChars(obj.emoji, 8) : '';
+      typeof obj.emoji === 'string' ? sanitizeControlChars(obj.emoji, 24) : '';
+    const cleanCategory = normalizeHabitCategory(obj.category);
+    const cleanRecurrence = normalizeRecurrence(obj.recurrence, obj.weeklyTarget);
+    const cleanNotes = sanitizeHabitNotes(obj.notes).trim();
 
     habits.push({
       name,
-      emoji: cleanEmoji || '✓',
+      emoji: emojiToLucideIconName(cleanEmoji),
       completedDates,
       protectedDates,
       freezes:
@@ -404,6 +914,12 @@ export function validateImportPayload(rawText: string): {
         typeof obj.bestStreak === 'number' && obj.bestStreak >= 0
           ? Math.floor(obj.bestStreak)
           : 0,
+      ...(cleanCategory ? { category: cleanCategory } : {}),
+      ...(cleanRecurrence.type !== 'daily' ? { recurrence: cleanRecurrence } : {}),
+      ...(cleanRecurrence.type === 'weekly'
+        ? { weeklyTarget: cleanRecurrence.times }
+        : {}),
+      ...(cleanNotes ? { notes: cleanNotes } : {}),
     });
   }
 
@@ -460,7 +976,7 @@ export function drawShareCard(
   ctx.fillStyle = '#5eb3f6';
   ctx.fillText('ce', startX + leftW, 80);
 
-  // User habit emoji inside subtle circular medallion
+  // Habit medallion: crisp Lucide-style vector check mark
   ctx.beginPath();
   ctx.arc(250, 162, 34, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
@@ -470,8 +986,17 @@ export function drawShareCard(
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = '32px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-  ctx.fillText(habit.emoji, 250, 173);
+  ctx.save();
+  ctx.strokeStyle = '#5eb3f6';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(237, 163);
+  ctx.lineTo(246, 172);
+  ctx.lineTo(264, 153);
+  ctx.stroke();
+  ctx.restore();
 
   ctx.fillStyle = '#f8fafc';
   ctx.font = '600 24px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';

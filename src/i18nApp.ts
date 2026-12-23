@@ -10,12 +10,24 @@ export interface AppExtraCopy {
   todayProgressCount: (done: number, total: number) => string;
   // Écran Connexion / Inscription
   confirmPasswordPlaceholder: string;
+  showPasswordAria: string;
+  hidePasswordAria: string;
   forgotPasswordLink: string;
   resetPasswordSent: (email: string) => string;
   resetPasswordNeedEmail: string;
   errPasswordMismatch: string;
   errInvalidEmailRealtime: string;
   errPasswordTooShortRealtime: string;
+  authLoginTitle: string;
+  authLoginSubtitle: string;
+  authSignupTitle: string;
+  authSignupSubtitle: string;
+  authTrustNote: string;
+  authWhyTitle: string;
+  authWhyFree: string;
+  authWhyOffline: string;
+  authWhyInstall: string;
+  authLearnMore: string;
   legalAcceptPrefix: string;
   legalAcceptAnd: string;
   termsLabel: string;
@@ -106,8 +118,6 @@ export interface AppExtraCopy {
   habitDeletedUndo: string;
   undoAction: string;
   habitRestoredToast: string;
-  pickEmojiAria: string;
-  emojiRandomLabel: string;
   sortLabel: string;
   sortCreated: string;
   sortStreak: string;
@@ -136,6 +146,78 @@ export interface AppExtraCopy {
   errInvalidReminderTime: string;
   errImportTooLarge: string;
   errImportInvalid: string;
+  pageProgressAria: (step: number, total: number) => string;
+  // Catégories et filtres d'habitudes (texte libre)
+  categoryFilterAll: string;
+  categoryNone: string;
+  categoryCustomPlaceholder: string;
+  categoryCustomBtn: string;
+  categoryAddCustomBtn: string;
+  categorySelectAria: string;
+  categoryFilterAria: string;
+  categoryEmptyFiltered: string;
+  categoryResetFilterBtn: string;
+  categoryEditAria: (name: string) => string;
+  categoryUpdatedToast: string;
+  // Objectifs hebdomadaires (1 à 7)
+  weeklyTargetLabel: string;
+  weeklyTargetOption: (n: number) => string;
+  weeklyTargetProgress: (done: number, target: number) => string;
+  weeklyTargetMetLabel: string;
+  weeklyTargetSelectAria: string;
+  weeklyTargetEditAria: (name: string) => string;
+  weeklyTargetUpdatedToast: string;
+  // Page détaillée /habit/:id
+  habitDetailBack: string;
+  habitDetailEditNameAria: string;
+  habitDetailSaveBtn: string;
+  habitDetailNameUpdatedToast: string;
+  habitDetailProgressTitle: string;
+  habitDetailCurrentStreak: string;
+  habitDetailBestStreak: string;
+  habitDetailSuccessRate: string;
+  habitDetailCategoryTitle: string;
+  habitDetailHistoryTitle: string;
+  habitDetailHistoryHint: string;
+  habitDetailHistoryTooltip: (
+    dateLabel: string,
+    checked: boolean,
+    isProtected?: boolean,
+  ) => string;
+  habitDetailChartTitle: string;
+  habitDetailHeatmapTitle: string;
+  habitDetailNotesTitle: string;
+  habitDetailNotesPlaceholder: string;
+  habitDetailNotesSaving: string;
+  habitDetailNotesSaved: string;
+  habitDetailNotFound: string;
+  habitDetailBackToApp: string;
+  // Récurrence entièrement libre (7 types)
+  recurrenceSectionTitle: string;
+  recurrenceUpdatedToast: string;
+  recTypeDaily: string;
+  recTypeWeekly: string;
+  recTypeMonthly: string;
+  recTypeEveryNWeeks: string;
+  recTypeEveryNDays: string;
+  recTypeWeekdays: string;
+  recTypeMonthDays: string;
+  recDailyShort: string;
+  recWeeklyShort: (n: number) => string;
+  recMonthlyShort: (n: number) => string;
+  recEveryNWeeksShort: (n: number) => string;
+  recEveryNDaysShort: (n: number) => string;
+  recMonthDaysShort: (list: string) => string;
+  recTimesLabel: string;
+  recEveryLabel: string;
+  recWeeksUnit: string;
+  recDaysUnit: string;
+  recPeriodProgress: (
+    done: number,
+    target: number,
+    period: 'day' | 'week' | 'month' | 'interval',
+  ) => string;
+  recSelectDaysHint: string;
 }
 
 const FR: AppExtraCopy = {
@@ -145,6 +227,8 @@ const FR: AppExtraCopy = {
   todaySectionTitle: "Aujourd'hui",
   todayProgressCount: (done, total) => `${done} / ${total} complétées`,
   confirmPasswordPlaceholder: 'Confirmer le mot de passe',
+  showPasswordAria: 'Afficher le mot de passe',
+  hidePasswordAria: 'Masquer le mot de passe',
   forgotPasswordLink: 'Mot de passe oublié ?',
   resetPasswordSent: (email) =>
     `Un e-mail de réinitialisation a été envoyé à ${email}.`,
@@ -153,6 +237,16 @@ const FR: AppExtraCopy = {
   errPasswordMismatch: 'Les mots de passe ne correspondent pas.',
   errInvalidEmailRealtime: 'Format d’adresse e-mail invalide.',
   errPasswordTooShortRealtime: '6 caractères minimum requis.',
+  authLoginTitle: 'Content de te revoir',
+  authLoginSubtitle: 'Connecte-toi pour retrouver tes habitudes.',
+  authSignupTitle: 'Commence avec Cadence',
+  authSignupSubtitle: "Crée ton compte en 10 secondes. C'est gratuit.",
+  authTrustNote: "Pas de carte bancaire. Pas d'abonnement. Pas de limite.",
+  authWhyTitle: 'Pourquoi Cadence ?',
+  authWhyFree: '100% gratuit, pour toujours',
+  authWhyOffline: 'Fonctionne hors ligne',
+  authWhyInstall: 'Installable sur ton téléphone',
+  authLearnMore: 'En savoir plus sur Cadence',
   legalAcceptPrefix: 'En continuant, vous acceptez nos ',
   legalAcceptAnd: ' et notre ',
   termsLabel: 'CGU',
@@ -257,8 +351,6 @@ const FR: AppExtraCopy = {
   habitDeletedUndo: 'Habitude supprimée',
   undoAction: 'Annuler',
   habitRestoredToast: 'Habitude restaurée',
-  pickEmojiAria: 'Choisir un emoji',
-  emojiRandomLabel: 'Aléatoire',
   sortLabel: 'Trier',
   sortCreated: 'Ordre de création',
   sortStreak: 'Plus longue série',
@@ -288,6 +380,76 @@ const FR: AppExtraCopy = {
   errInvalidReminderTime: "Format d'heure invalide (HH:MM attendu)",
   errImportTooLarge: 'Fichier trop volumineux (max 512 Ko)',
   errImportInvalid: 'Fichier JSON invalide ou trop profond',
+  pageProgressAria: (step, total) => `Page ${step} sur ${total}`,
+  categoryFilterAll: 'Toutes',
+  categoryNone: 'Sans catégorie',
+  categoryCustomPlaceholder: 'Catégorie libre (ex: Sport, Lecture…)',
+  categoryCustomBtn: '+ Tag',
+  categoryAddCustomBtn: 'OK',
+  categorySelectAria: 'Catégorie de l’habitude',
+  categoryFilterAria: 'Filtrer par catégorie',
+  categoryEmptyFiltered: 'Aucune habitude dans cette catégorie.',
+  categoryResetFilterBtn: 'Tout afficher',
+  categoryEditAria: (name) => `Modifier la catégorie de ${name}`,
+  categoryUpdatedToast: 'Catégorie mise à jour',
+  weeklyTargetLabel: 'Objectif hebdomadaire',
+  weeklyTargetOption: (n) => `${n}× / sem.`,
+  weeklyTargetProgress: (done, target) => `${done}/${target} cette sem.`,
+  weeklyTargetMetLabel: 'Objectif atteint',
+  weeklyTargetSelectAria: 'Nombre de fois par semaine (1 à 7)',
+  weeklyTargetEditAria: (name) => `Modifier l’objectif hebdomadaire de ${name}`,
+  weeklyTargetUpdatedToast: 'Objectif hebdomadaire mis à jour',
+  habitDetailBack: 'Retour',
+  habitDetailEditNameAria: 'Modifier le nom de l’habitude',
+  habitDetailSaveBtn: 'Enregistrer',
+  habitDetailNameUpdatedToast: 'Nom mis à jour',
+  habitDetailProgressTitle: 'Progression',
+  habitDetailCurrentStreak: 'Série actuelle',
+  habitDetailBestStreak: 'Meilleur record',
+  habitDetailSuccessRate: 'Taux de réussite (30j)',
+  habitDetailCategoryTitle: 'Catégorie',
+  habitDetailHistoryTitle: 'Historique complet',
+  habitDetailHistoryHint: 'Depuis la création de l’habitude',
+  habitDetailHistoryTooltip: (dateLabel, checked, isProtected) =>
+    `${dateLabel} · ${
+      checked ? 'coché' : isProtected ? 'gel utilisé' : 'non coché'
+    }`,
+  habitDetailChartTitle: 'Graphique de progression',
+  habitDetailHeatmapTitle: 'Heatmap de cette habitude',
+  habitDetailNotesTitle: 'Notes personnelles',
+  habitDetailNotesPlaceholder: 'Ajoute une note sur cette habitude...',
+  habitDetailNotesSaving: 'Enregistrement…',
+  habitDetailNotesSaved: 'Enregistré',
+  habitDetailNotFound: 'Cette habitude est introuvable ou a été supprimée.',
+  habitDetailBackToApp: 'Retour aux habitudes',
+  recurrenceSectionTitle: 'Récurrence',
+  recurrenceUpdatedToast: 'Récurrence mise à jour',
+  recTypeDaily: 'Quotidien',
+  recTypeWeekly: 'X× / sem.',
+  recTypeMonthly: 'X× / mois',
+  recTypeEveryNWeeks: 'Toutes les N sem.',
+  recTypeEveryNDays: 'Tous les N j.',
+  recTypeWeekdays: 'Jours précis',
+  recTypeMonthDays: 'Jours du mois',
+  recDailyShort: 'Tous les jours',
+  recWeeklyShort: (n) => `${n}×/sem`,
+  recMonthlyShort: (n) => `${n}×/mois`,
+  recEveryNWeeksShort: (n) => (n === 1 ? 'Chaque sem.' : `Toutes les ${n} sem.`),
+  recEveryNDaysShort: (n) => `Tous les ${n}j`,
+  recMonthDaysShort: (list) => `Le ${list}`,
+  recTimesLabel: 'Nombre de fois',
+  recEveryLabel: 'Tous les',
+  recWeeksUnit: 'semaine(s)',
+  recDaysUnit: 'jour(s)',
+  recPeriodProgress: (done, target, period) =>
+    period === 'month'
+      ? `${done}/${target} ce mois`
+      : period === 'interval'
+        ? `${done}/${target} ce cycle`
+        : period === 'day'
+          ? `${done}/${target} aujourd’hui`
+          : `${done}/${target} cette sem.`,
+  recSelectDaysHint: 'Sélectionne un ou plusieurs jours',
 };
 
 const EN: AppExtraCopy = {
@@ -297,6 +459,8 @@ const EN: AppExtraCopy = {
   todaySectionTitle: 'Today',
   todayProgressCount: (done, total) => `${done} / ${total} completed`,
   confirmPasswordPlaceholder: 'Confirm password',
+  showPasswordAria: 'Show password',
+  hidePasswordAria: 'Hide password',
   forgotPasswordLink: 'Forgot password?',
   resetPasswordSent: (email) => `A password reset email was sent to ${email}.`,
   resetPasswordNeedEmail:
@@ -304,6 +468,16 @@ const EN: AppExtraCopy = {
   errPasswordMismatch: 'Passwords do not match.',
   errInvalidEmailRealtime: 'Invalid email address format.',
   errPasswordTooShortRealtime: 'Minimum 6 characters required.',
+  authLoginTitle: 'Welcome back',
+  authLoginSubtitle: 'Sign in to pick up your habits.',
+  authSignupTitle: 'Get started with Cadence',
+  authSignupSubtitle: 'Create your account in 10 seconds. It is free.',
+  authTrustNote: 'No credit card. No subscription. No limits.',
+  authWhyTitle: 'Why Cadence?',
+  authWhyFree: '100% free, forever',
+  authWhyOffline: 'Works offline',
+  authWhyInstall: 'Installable on your phone',
+  authLearnMore: 'Learn more about Cadence',
   legalAcceptPrefix: 'By continuing, you agree to our ',
   legalAcceptAnd: ' and ',
   termsLabel: 'Terms of Use',
@@ -408,8 +582,6 @@ const EN: AppExtraCopy = {
   habitDeletedUndo: 'Habit deleted',
   undoAction: 'Undo',
   habitRestoredToast: 'Habit restored',
-  pickEmojiAria: 'Choose an emoji',
-  emojiRandomLabel: 'Random',
   sortLabel: 'Sort',
   sortCreated: 'Creation order',
   sortStreak: 'Longest streak',
@@ -438,6 +610,76 @@ const EN: AppExtraCopy = {
   errInvalidReminderTime: 'Invalid time format (HH:MM expected)',
   errImportTooLarge: 'File too large (max 512 KB)',
   errImportInvalid: 'Invalid or too deeply nested JSON file',
+  pageProgressAria: (step, total) => `Page ${step} of ${total}`,
+  categoryFilterAll: 'All',
+  categoryNone: 'No category',
+  categoryCustomPlaceholder: 'Free tag (e.g. Sport, Reading…)',
+  categoryCustomBtn: '+ Tag',
+  categoryAddCustomBtn: 'OK',
+  categorySelectAria: 'Habit category',
+  categoryFilterAria: 'Filter by category',
+  categoryEmptyFiltered: 'No habits in this category.',
+  categoryResetFilterBtn: 'Show all',
+  categoryEditAria: (name) => `Change category for ${name}`,
+  categoryUpdatedToast: 'Category updated',
+  weeklyTargetLabel: 'Weekly goal',
+  weeklyTargetOption: (n) => `${n}× / wk`,
+  weeklyTargetProgress: (done, target) => `${done}/${target} this wk`,
+  weeklyTargetMetLabel: 'Goal met',
+  weeklyTargetSelectAria: 'Times per week (1 to 7)',
+  weeklyTargetEditAria: (name) => `Change weekly goal for ${name}`,
+  weeklyTargetUpdatedToast: 'Weekly goal updated',
+  habitDetailBack: 'Back',
+  habitDetailEditNameAria: 'Edit habit name',
+  habitDetailSaveBtn: 'Save',
+  habitDetailNameUpdatedToast: 'Habit renamed',
+  habitDetailProgressTitle: 'Progress',
+  habitDetailCurrentStreak: 'Current streak',
+  habitDetailBestStreak: 'Best record',
+  habitDetailSuccessRate: 'Success rate (30d)',
+  habitDetailCategoryTitle: 'Category',
+  habitDetailHistoryTitle: 'Full history',
+  habitDetailHistoryHint: 'Since habit creation',
+  habitDetailHistoryTooltip: (dateLabel, checked, isProtected) =>
+    `${dateLabel} · ${
+      checked ? 'checked' : isProtected ? 'freeze used' : 'not checked'
+    }`,
+  habitDetailChartTitle: 'Progress chart',
+  habitDetailHeatmapTitle: 'Habit heatmap',
+  habitDetailNotesTitle: 'Personal notes',
+  habitDetailNotesPlaceholder: 'Add a note about this habit...',
+  habitDetailNotesSaving: 'Saving…',
+  habitDetailNotesSaved: 'Saved',
+  habitDetailNotFound: 'This habit was not found or has been deleted.',
+  habitDetailBackToApp: 'Back to habits',
+  recurrenceSectionTitle: 'Recurrence',
+  recurrenceUpdatedToast: 'Recurrence updated',
+  recTypeDaily: 'Daily',
+  recTypeWeekly: 'X× / wk',
+  recTypeMonthly: 'X× / mo',
+  recTypeEveryNWeeks: 'Every N wks',
+  recTypeEveryNDays: 'Every N days',
+  recTypeWeekdays: 'Weekdays',
+  recTypeMonthDays: 'Month days',
+  recDailyShort: 'Every day',
+  recWeeklyShort: (n) => `${n}×/wk`,
+  recMonthlyShort: (n) => `${n}×/mo`,
+  recEveryNWeeksShort: (n) => (n === 1 ? 'Every wk' : `Every ${n} wks`),
+  recEveryNDaysShort: (n) => `Every ${n}d`,
+  recMonthDaysShort: (list) => `Day ${list}`,
+  recTimesLabel: 'Times',
+  recEveryLabel: 'Every',
+  recWeeksUnit: 'week(s)',
+  recDaysUnit: 'day(s)',
+  recPeriodProgress: (done, target, period) =>
+    period === 'month'
+      ? `${done}/${target} this mo`
+      : period === 'interval'
+        ? `${done}/${target} this cycle`
+        : period === 'day'
+          ? `${done}/${target} today`
+          : `${done}/${target} this wk`,
+  recSelectDaysHint: 'Select one or more days',
 };
 
 const ES: AppExtraCopy = {
@@ -448,6 +690,8 @@ const ES: AppExtraCopy = {
   todaySectionTitle: 'Hoy',
   todayProgressCount: (done, total) => `${done} / ${total} completadas`,
   confirmPasswordPlaceholder: 'Confirmar contraseña',
+  showPasswordAria: 'Mostrar contraseña',
+  hidePasswordAria: 'Ocultar contraseña',
   forgotPasswordLink: '¿Olvidaste tu contraseña?',
   resetPasswordSent: (email) =>
     `Se envió un correo de restablecimiento a ${email}.`,
@@ -455,6 +699,16 @@ const ES: AppExtraCopy = {
   errPasswordMismatch: 'Las contraseñas no coinciden.',
   errInvalidEmailRealtime: 'Formato de correo inválido.',
   errPasswordTooShortRealtime: 'Se requieren al menos 6 caracteres.',
+  authLoginTitle: 'Qué bueno verte de nuevo',
+  authLoginSubtitle: 'Inicia sesión para retomar tus hábitos.',
+  authSignupTitle: 'Empieza con Cadence',
+  authSignupSubtitle: 'Crea tu cuenta en 10 segundos. Es gratis.',
+  authTrustNote: 'Sin tarjeta. Sin suscripción. Sin límites.',
+  authWhyTitle: '¿Por qué Cadence?',
+  authWhyFree: '100% gratis, para siempre',
+  authWhyOffline: 'Funciona sin conexión',
+  authWhyInstall: 'Instalable en tu teléfono',
+  authLearnMore: 'Más información sobre Cadence',
   legalAcceptPrefix: 'Al continuar, aceptas nuestros ',
   legalAcceptAnd: ' y nuestra ',
   termsLabel: 'Términos de uso',
@@ -552,8 +806,6 @@ const ES: AppExtraCopy = {
   habitDeletedUndo: 'Hábito eliminado',
   undoAction: 'Deshacer',
   habitRestoredToast: 'Hábito restaurado',
-  pickEmojiAria: 'Elegir un emoji',
-  emojiRandomLabel: 'Aleatorio',
   sortLabel: 'Ordenar',
   sortCreated: 'Orden de creación',
   sortStreak: 'Racha más larga',
@@ -582,6 +834,76 @@ const ES: AppExtraCopy = {
   errInvalidReminderTime: 'Formato de hora inválido (se espera HH:MM)',
   errImportTooLarge: 'Archivo demasiado grande (máx. 512 KB)',
   errImportInvalid: 'Archivo JSON inválido o demasiado profundo',
+  pageProgressAria: (step, total) => `Página ${step} de ${total}`,
+  categoryFilterAll: 'Todas',
+  categoryNone: 'Sin categoría',
+  categoryCustomPlaceholder: 'Etiqueta libre (ej. Deporte, Lectura…)',
+  categoryCustomBtn: '+ Etiqueta',
+  categoryAddCustomBtn: 'OK',
+  categorySelectAria: 'Categoría del hábito',
+  categoryFilterAria: 'Filtrar por categoría',
+  categoryEmptyFiltered: 'No hay hábitos en esta categoría.',
+  categoryResetFilterBtn: 'Ver todo',
+  categoryEditAria: (name) => `Cambiar categoría de ${name}`,
+  categoryUpdatedToast: 'Categoría actualizada',
+  weeklyTargetLabel: 'Objetivo semanal',
+  weeklyTargetOption: (n) => `${n}× / sem.`,
+  weeklyTargetProgress: (done, target) => `${done}/${target} esta sem.`,
+  weeklyTargetMetLabel: 'Objetivo cumplido',
+  weeklyTargetSelectAria: 'Veces por semana (1 a 7)',
+  weeklyTargetEditAria: (name) => `Cambiar objetivo semanal de ${name}`,
+  weeklyTargetUpdatedToast: 'Objetivo semanal actualizado',
+  habitDetailBack: 'Volver',
+  habitDetailEditNameAria: 'Editar nombre del hábito',
+  habitDetailSaveBtn: 'Guardar',
+  habitDetailNameUpdatedToast: 'Nombre actualizado',
+  habitDetailProgressTitle: 'Progreso',
+  habitDetailCurrentStreak: 'Racha actual',
+  habitDetailBestStreak: 'Mejor récord',
+  habitDetailSuccessRate: 'Tasa de éxito (30d)',
+  habitDetailCategoryTitle: 'Categoría',
+  habitDetailHistoryTitle: 'Historial completo',
+  habitDetailHistoryHint: 'Desde la creación del hábito',
+  habitDetailHistoryTooltip: (dateLabel, checked, isProtected) =>
+    `${dateLabel} · ${
+      checked ? 'marcado' : isProtected ? 'protegido' : 'no marcado'
+    }`,
+  habitDetailChartTitle: 'Gráfico de progreso',
+  habitDetailHeatmapTitle: 'Heatmap de este hábito',
+  habitDetailNotesTitle: 'Notas personales',
+  habitDetailNotesPlaceholder: 'Añade una nota sobre este hábito...',
+  habitDetailNotesSaving: 'Guardando…',
+  habitDetailNotesSaved: 'Guardado',
+  habitDetailNotFound: 'No se encontró este hábito o fue eliminado.',
+  habitDetailBackToApp: 'Volver a los hábitos',
+  recurrenceSectionTitle: 'Recurrencia',
+  recurrenceUpdatedToast: 'Recurrencia actualizada',
+  recTypeDaily: 'Diario',
+  recTypeWeekly: 'X× / sem.',
+  recTypeMonthly: 'X× / mes',
+  recTypeEveryNWeeks: 'Cada N sem.',
+  recTypeEveryNDays: 'Cada N días',
+  recTypeWeekdays: 'Días específicos',
+  recTypeMonthDays: 'Días del mes',
+  recDailyShort: 'Todos los días',
+  recWeeklyShort: (n) => `${n}×/sem`,
+  recMonthlyShort: (n) => `${n}×/mes`,
+  recEveryNWeeksShort: (n) => (n === 1 ? 'Cada sem.' : `Cada ${n} sem.`),
+  recEveryNDaysShort: (n) => `Cada ${n}d`,
+  recMonthDaysShort: (list) => `Día ${list}`,
+  recTimesLabel: 'Veces',
+  recEveryLabel: 'Cada',
+  recWeeksUnit: 'semana(s)',
+  recDaysUnit: 'día(s)',
+  recPeriodProgress: (done, target, period) =>
+    period === 'month'
+      ? `${done}/${target} este mes`
+      : period === 'interval'
+        ? `${done}/${target} este ciclo`
+        : period === 'day'
+          ? `${done}/${target} hoy`
+          : `${done}/${target} esta sem.`,
+  recSelectDaysHint: 'Selecciona uno o varios días',
 };
 
 const DE: AppExtraCopy = {
@@ -592,6 +914,8 @@ const DE: AppExtraCopy = {
   todaySectionTitle: 'Heute',
   todayProgressCount: (done, total) => `${done} / ${total} erledigt`,
   confirmPasswordPlaceholder: 'Passwort bestätigen',
+  showPasswordAria: 'Passwort anzeigen',
+  hidePasswordAria: 'Passwort verbergen',
   forgotPasswordLink: 'Passwort vergessen?',
   resetPasswordSent: (email) =>
     `Eine E-Mail zum Zurücksetzen wurde an ${email} gesendet.`,
@@ -599,6 +923,16 @@ const DE: AppExtraCopy = {
   errPasswordMismatch: 'Passwörter stimmen nicht überein.',
   errInvalidEmailRealtime: 'Ungültiges E-Mail-Format.',
   errPasswordTooShortRealtime: 'Mindestens 6 Zeichen erforderlich.',
+  authLoginTitle: 'Willkommen zurück',
+  authLoginSubtitle: 'Melde dich an, um deine Gewohnheiten fortzusetzen.',
+  authSignupTitle: 'Starte mit Cadence',
+  authSignupSubtitle: 'Erstelle dein Konto in 10 Sekunden. Kostenlos.',
+  authTrustNote: 'Keine Kreditkarte. Kein Abo. Keine Limits.',
+  authWhyTitle: 'Warum Cadence?',
+  authWhyFree: '100% kostenlos, für immer',
+  authWhyOffline: 'Funktioniert offline',
+  authWhyInstall: 'Auf dem Handy installierbar',
+  authLearnMore: 'Mehr über Cadence erfahren',
   legalAcceptPrefix: 'Mit dem Fortfahren akzeptierst du unsere ',
   legalAcceptAnd: ' und ',
   termsLabel: 'Nutzungsbedingungen',
@@ -696,8 +1030,6 @@ const DE: AppExtraCopy = {
   habitDeletedUndo: 'Gewohnheit gelöscht',
   undoAction: 'Rückgängig',
   habitRestoredToast: 'Gewohnheit wiederhergestellt',
-  pickEmojiAria: 'Emoji wählen',
-  emojiRandomLabel: 'Zufällig',
   sortLabel: 'Sortieren',
   sortCreated: 'Erstellungsreihenfolge',
   sortStreak: 'Längste Serie',
@@ -726,6 +1058,76 @@ const DE: AppExtraCopy = {
   errInvalidReminderTime: 'Ungültiges Zeitformat (HH:MM erwartet)',
   errImportTooLarge: 'Datei zu groß (max. 512 KB)',
   errImportInvalid: 'Ungültige oder zu tief verschachtelte JSON-Datei',
+  pageProgressAria: (step, total) => `Seite ${step} von ${total}`,
+  categoryFilterAll: 'Alle',
+  categoryNone: 'Keine Kategorie',
+  categoryCustomPlaceholder: 'Freies Tag (z. B. Sport, Lesen…)',
+  categoryCustomBtn: '+ Tag',
+  categoryAddCustomBtn: 'OK',
+  categorySelectAria: 'Gewohnheitskategorie',
+  categoryFilterAria: 'Nach Kategorie filtern',
+  categoryEmptyFiltered: 'Keine Gewohnheiten in dieser Kategorie.',
+  categoryResetFilterBtn: 'Alle zeigen',
+  categoryEditAria: (name) => `Kategorie für ${name} ändern`,
+  categoryUpdatedToast: 'Kategorie aktualisiert',
+  weeklyTargetLabel: 'Wochenziel',
+  weeklyTargetOption: (n) => `${n}× / Wo.`,
+  weeklyTargetProgress: (done, target) => `${done}/${target} diese Wo.`,
+  weeklyTargetMetLabel: 'Ziel erreicht',
+  weeklyTargetSelectAria: 'Mal pro Woche (1 bis 7)',
+  weeklyTargetEditAria: (name) => `Wochenziel für ${name} ändern`,
+  weeklyTargetUpdatedToast: 'Wochenziel aktualisiert',
+  habitDetailBack: 'Zurück',
+  habitDetailEditNameAria: 'Name der Gewohnheit bearbeiten',
+  habitDetailSaveBtn: 'Speichern',
+  habitDetailNameUpdatedToast: 'Name aktualisiert',
+  habitDetailProgressTitle: 'Fortschritt',
+  habitDetailCurrentStreak: 'Aktuelle Serie',
+  habitDetailBestStreak: 'Bester Rekord',
+  habitDetailSuccessRate: 'Erfolgsquote (30T)',
+  habitDetailCategoryTitle: 'Kategorie',
+  habitDetailHistoryTitle: 'Gesamter Verlauf',
+  habitDetailHistoryHint: 'Seit Erstellung der Gewohnheit',
+  habitDetailHistoryTooltip: (dateLabel, checked, isProtected) =>
+    `${dateLabel} · ${
+      checked ? 'abgehakt' : isProtected ? 'geschützt' : 'nicht abgehakt'
+    }`,
+  habitDetailChartTitle: 'Fortschrittsdiagramm',
+  habitDetailHeatmapTitle: 'Heatmap dieser Gewohnheit',
+  habitDetailNotesTitle: 'Persönliche Notizen',
+  habitDetailNotesPlaceholder: 'Füge eine Notiz zu dieser Gewohnheit hinzu...',
+  habitDetailNotesSaving: 'Speichern…',
+  habitDetailNotesSaved: 'Gespeichert',
+  habitDetailNotFound: 'Diese Gewohnheit wurde nicht gefunden oder gelöscht.',
+  habitDetailBackToApp: 'Zurück zu den Gewohnheiten',
+  recurrenceSectionTitle: 'Wiederholung',
+  recurrenceUpdatedToast: 'Wiederholung aktualisiert',
+  recTypeDaily: 'Täglich',
+  recTypeWeekly: 'X× / Wo.',
+  recTypeMonthly: 'X× / Mo.',
+  recTypeEveryNWeeks: 'Alle N Wo.',
+  recTypeEveryNDays: 'Alle N Tage',
+  recTypeWeekdays: 'Wochentage',
+  recTypeMonthDays: 'Monatstage',
+  recDailyShort: 'Täglich',
+  recWeeklyShort: (n) => `${n}×/Wo`,
+  recMonthlyShort: (n) => `${n}×/Mo`,
+  recEveryNWeeksShort: (n) => (n === 1 ? 'Jede Wo.' : `Alle ${n} Wo.`),
+  recEveryNDaysShort: (n) => `Alle ${n}T`,
+  recMonthDaysShort: (list) => `Am ${list}.`,
+  recTimesLabel: 'Anzahl',
+  recEveryLabel: 'Alle',
+  recWeeksUnit: 'Woche(n)',
+  recDaysUnit: 'Tag(e)',
+  recPeriodProgress: (done, target, period) =>
+    period === 'month'
+      ? `${done}/${target} diesen Mo.`
+      : period === 'interval'
+        ? `${done}/${target} dieser Zyklus`
+        : period === 'day'
+          ? `${done}/${target} heute`
+          : `${done}/${target} diese Wo.`,
+  recSelectDaysHint: 'Wähle einen oder mehrere Tage',
 };
 
 const PT: AppExtraCopy = {
@@ -736,12 +1138,24 @@ const PT: AppExtraCopy = {
   todaySectionTitle: 'Hoje',
   todayProgressCount: (done, total) => `${done} / ${total} concluídas`,
   confirmPasswordPlaceholder: 'Confirmar palavra-passe',
+  showPasswordAria: 'Mostrar palavra-passe',
+  hidePasswordAria: 'Ocultar palavra-passe',
   forgotPasswordLink: 'Esqueceu-se da palavra-passe?',
   resetPasswordSent: (email) => `E-mail de reposição enviado para ${email}.`,
   resetPasswordNeedEmail: 'Introduza primeiro o seu e-mail.',
   errPasswordMismatch: 'As palavras-passe não coincidem.',
   errInvalidEmailRealtime: 'Formato de e-mail inválido.',
   errPasswordTooShortRealtime: 'Mínimo de 6 caracteres.',
+  authLoginTitle: 'Que bom ter-te de volta',
+  authLoginSubtitle: 'Inicia sessão para retomar os teus hábitos.',
+  authSignupTitle: 'Começa com o Cadence',
+  authSignupSubtitle: 'Cria a tua conta em 10 segundos. É grátis.',
+  authTrustNote: 'Sem cartão. Sem subscrição. Sem limites.',
+  authWhyTitle: 'Porquê o Cadence?',
+  authWhyFree: '100% grátis, para sempre',
+  authWhyOffline: 'Funciona offline',
+  authWhyInstall: 'Instalável no teu telemóvel',
+  authLearnMore: 'Saber mais sobre o Cadence',
   legalAcceptPrefix: 'Ao continuar, aceita os nossos ',
   legalAcceptAnd: ' e a ',
   termsLabel: 'Termos de uso',
@@ -838,8 +1252,6 @@ const PT: AppExtraCopy = {
   habitDeletedUndo: 'Hábito eliminado',
   undoAction: 'Anular',
   habitRestoredToast: 'Hábito restaurado',
-  pickEmojiAria: 'Escolher um emoji',
-  emojiRandomLabel: 'Aleatório',
   sortLabel: 'Ordenar',
   sortCreated: 'Ordem de criação',
   sortStreak: 'Maior sequência',
@@ -868,6 +1280,76 @@ const PT: AppExtraCopy = {
   errInvalidReminderTime: 'Formato de hora inválido (HH:MM esperado)',
   errImportTooLarge: 'Ficheiro demasiado grande (máx. 512 KB)',
   errImportInvalid: 'Ficheiro JSON inválido ou demasiado profundo',
+  pageProgressAria: (step, total) => `Página ${step} de ${total}`,
+  categoryFilterAll: 'Todas',
+  categoryNone: 'Sem categoria',
+  categoryCustomPlaceholder: 'Tag livre (ex.: Desporto, Leitura…)',
+  categoryCustomBtn: '+ Tag',
+  categoryAddCustomBtn: 'OK',
+  categorySelectAria: 'Categoria do hábito',
+  categoryFilterAria: 'Filtrar por categoria',
+  categoryEmptyFiltered: 'Sem hábitos nesta categoria.',
+  categoryResetFilterBtn: 'Mostrar tudo',
+  categoryEditAria: (name) => `Alterar categoria de ${name}`,
+  categoryUpdatedToast: 'Categoria atualizada',
+  weeklyTargetLabel: 'Objetivo semanal',
+  weeklyTargetOption: (n) => `${n}× / sem.`,
+  weeklyTargetProgress: (done, target) => `${done}/${target} esta sem.`,
+  weeklyTargetMetLabel: 'Objetivo atingido',
+  weeklyTargetSelectAria: 'Vezes por semana (1 a 7)',
+  weeklyTargetEditAria: (name) => `Alterar objetivo semanal de ${name}`,
+  weeklyTargetUpdatedToast: 'Objetivo semanal atualizado',
+  habitDetailBack: 'Voltar',
+  habitDetailEditNameAria: 'Editar nome do hábito',
+  habitDetailSaveBtn: 'Guardar',
+  habitDetailNameUpdatedToast: 'Nome atualizado',
+  habitDetailProgressTitle: 'Progresso',
+  habitDetailCurrentStreak: 'Sequência atual',
+  habitDetailBestStreak: 'Melhor recorde',
+  habitDetailSuccessRate: 'Taxa de sucesso (30d)',
+  habitDetailCategoryTitle: 'Categoria',
+  habitDetailHistoryTitle: 'Histórico completo',
+  habitDetailHistoryHint: 'Desde a criação do hábito',
+  habitDetailHistoryTooltip: (dateLabel, checked, isProtected) =>
+    `${dateLabel} · ${
+      checked ? 'marcado' : isProtected ? 'protegido' : 'não marcado'
+    }`,
+  habitDetailChartTitle: 'Gráfico de progresso',
+  habitDetailHeatmapTitle: 'Heatmap deste hábito',
+  habitDetailNotesTitle: 'Notas pessoais',
+  habitDetailNotesPlaceholder: 'Adiciona uma nota sobre este hábito...',
+  habitDetailNotesSaving: 'A guardar…',
+  habitDetailNotesSaved: 'Guardado',
+  habitDetailNotFound: 'Este hábito não foi encontrado ou foi eliminado.',
+  habitDetailBackToApp: 'Voltar aos hábitos',
+  recurrenceSectionTitle: 'Recorrência',
+  recurrenceUpdatedToast: 'Recorrência atualizada',
+  recTypeDaily: 'Diário',
+  recTypeWeekly: 'X× / sem.',
+  recTypeMonthly: 'X× / mês',
+  recTypeEveryNWeeks: 'A cada N sem.',
+  recTypeEveryNDays: 'A cada N dias',
+  recTypeWeekdays: 'Dias da semana',
+  recTypeMonthDays: 'Dias do mês',
+  recDailyShort: 'Todos os dias',
+  recWeeklyShort: (n) => `${n}×/sem`,
+  recMonthlyShort: (n) => `${n}×/mês`,
+  recEveryNWeeksShort: (n) => (n === 1 ? 'Toda sem.' : `Cada ${n} sem.`),
+  recEveryNDaysShort: (n) => `Cada ${n}d`,
+  recMonthDaysShort: (list) => `Dia ${list}`,
+  recTimesLabel: 'Vezes',
+  recEveryLabel: 'A cada',
+  recWeeksUnit: 'semana(s)',
+  recDaysUnit: 'dia(s)',
+  recPeriodProgress: (done, target, period) =>
+    period === 'month'
+      ? `${done}/${target} este mês`
+      : period === 'interval'
+        ? `${done}/${target} este ciclo`
+        : period === 'day'
+          ? `${done}/${target} hoje`
+          : `${done}/${target} esta sem.`,
+  recSelectDaysHint: 'Seleciona um ou mais dias',
 };
 
 const IT: AppExtraCopy = {
@@ -878,6 +1360,8 @@ const IT: AppExtraCopy = {
   todaySectionTitle: 'Oggi',
   todayProgressCount: (done, total) => `${done} / ${total} completate`,
   confirmPasswordPlaceholder: 'Conferma password',
+  showPasswordAria: 'Mostra password',
+  hidePasswordAria: 'Nascondi password',
   forgotPasswordLink: 'Password dimenticata?',
   resetPasswordSent: (email) =>
     `Email di reimpostazione inviata a ${email}.`,
@@ -885,6 +1369,16 @@ const IT: AppExtraCopy = {
   errPasswordMismatch: 'Le password non coincidono.',
   errInvalidEmailRealtime: 'Formato email non valido.',
   errPasswordTooShortRealtime: 'Minimo 6 caratteri richiesti.',
+  authLoginTitle: 'Bentornato',
+  authLoginSubtitle: 'Accedi per ritrovare le tue abitudini.',
+  authSignupTitle: 'Inizia con Cadence',
+  authSignupSubtitle: 'Crea il tuo account in 10 secondi. È gratuito.',
+  authTrustNote: 'Nessuna carta. Nessun abbonamento. Nessun limite.',
+  authWhyTitle: 'Perché Cadence?',
+  authWhyFree: '100% gratuito, per sempre',
+  authWhyOffline: 'Funziona offline',
+  authWhyInstall: 'Installabile sul telefono',
+  authLearnMore: 'Scopri di più su Cadence',
   legalAcceptPrefix: 'Continuando accetti i nostri ',
   legalAcceptAnd: ' e la ',
   termsLabel: 'Termini di utilizzo',
@@ -982,8 +1476,6 @@ const IT: AppExtraCopy = {
   habitDeletedUndo: 'Abitudine eliminata',
   undoAction: 'Annulla',
   habitRestoredToast: 'Abitudine ripristinata',
-  pickEmojiAria: 'Scegli un emoji',
-  emojiRandomLabel: 'Casuale',
   sortLabel: 'Ordina',
   sortCreated: 'Ordine di creazione',
   sortStreak: 'Serie più lunga',
@@ -1012,6 +1504,76 @@ const IT: AppExtraCopy = {
   errInvalidReminderTime: 'Formato orario non valido (atteso HH:MM)',
   errImportTooLarge: 'File troppo grande (max 512 KB)',
   errImportInvalid: 'File JSON non valido o troppo annidato',
+  pageProgressAria: (step, total) => `Pagina ${step} di ${total}`,
+  categoryFilterAll: 'Tutte',
+  categoryNone: 'Nessuna categoria',
+  categoryCustomPlaceholder: 'Tag libero (es. Sport, Lettura…)',
+  categoryCustomBtn: '+ Tag',
+  categoryAddCustomBtn: 'OK',
+  categorySelectAria: 'Categoria abitudine',
+  categoryFilterAria: 'Filtra per categoria',
+  categoryEmptyFiltered: 'Nessuna abitudine in questa categoria.',
+  categoryResetFilterBtn: 'Mostra tutto',
+  categoryEditAria: (name) => `Cambia categoria per ${name}`,
+  categoryUpdatedToast: 'Categoria aggiornata',
+  weeklyTargetLabel: 'Obiettivo settimanale',
+  weeklyTargetOption: (n) => `${n}× / sett.`,
+  weeklyTargetProgress: (done, target) => `${done}/${target} questa sett.`,
+  weeklyTargetMetLabel: 'Obiettivo raggiunto',
+  weeklyTargetSelectAria: 'Volte a settimana (da 1 a 7)',
+  weeklyTargetEditAria: (name) => `Modifica obiettivo settimanale per ${name}`,
+  weeklyTargetUpdatedToast: 'Obiettivo settimanale aggiornato',
+  habitDetailBack: 'Indietro',
+  habitDetailEditNameAria: 'Modifica nome abitudine',
+  habitDetailSaveBtn: 'Salva',
+  habitDetailNameUpdatedToast: 'Nome aggiornato',
+  habitDetailProgressTitle: 'Progresso',
+  habitDetailCurrentStreak: 'Serie attuale',
+  habitDetailBestStreak: 'Record migliore',
+  habitDetailSuccessRate: 'Tasso di successo (30g)',
+  habitDetailCategoryTitle: 'Categoria',
+  habitDetailHistoryTitle: 'Cronologia completa',
+  habitDetailHistoryHint: 'Dalla creazione dell’abitudine',
+  habitDetailHistoryTooltip: (dateLabel, checked, isProtected) =>
+    `${dateLabel} · ${
+      checked ? 'spuntato' : isProtected ? 'protetto' : 'non spuntato'
+    }`,
+  habitDetailChartTitle: 'Grafico dei progressi',
+  habitDetailHeatmapTitle: 'Heatmap di questa abitudine',
+  habitDetailNotesTitle: 'Note personali',
+  habitDetailNotesPlaceholder: 'Aggiungi una nota su questa abitudine...',
+  habitDetailNotesSaving: 'Salvataggio…',
+  habitDetailNotesSaved: 'Salvato',
+  habitDetailNotFound: 'Abitudine non trovata o eliminata.',
+  habitDetailBackToApp: 'Torna alle abitudini',
+  recurrenceSectionTitle: 'Ricorrenza',
+  recurrenceUpdatedToast: 'Ricorrenza aggiornata',
+  recTypeDaily: 'Quotidiano',
+  recTypeWeekly: 'X× / sett.',
+  recTypeMonthly: 'X× / mese',
+  recTypeEveryNWeeks: 'Ogni N sett.',
+  recTypeEveryNDays: 'Ogni N giorni',
+  recTypeWeekdays: 'Giorni specifici',
+  recTypeMonthDays: 'Giorni del mese',
+  recDailyShort: 'Ogni giorno',
+  recWeeklyShort: (n) => `${n}×/sett`,
+  recMonthlyShort: (n) => `${n}×/mese`,
+  recEveryNWeeksShort: (n) => (n === 1 ? 'Ogni sett.' : `Ogni ${n} sett.`),
+  recEveryNDaysShort: (n) => `Ogni ${n}g`,
+  recMonthDaysShort: (list) => `Giorno ${list}`,
+  recTimesLabel: 'Volte',
+  recEveryLabel: 'Ogni',
+  recWeeksUnit: 'settimana/e',
+  recDaysUnit: 'giorno/i',
+  recPeriodProgress: (done, target, period) =>
+    period === 'month'
+      ? `${done}/${target} questo mese`
+      : period === 'interval'
+        ? `${done}/${target} questo ciclo`
+        : period === 'day'
+          ? `${done}/${target} oggi`
+          : `${done}/${target} questa sett.`,
+  recSelectDaysHint: 'Seleziona uno o più giorni',
 };
 
 const AR: AppExtraCopy = {
@@ -1022,6 +1584,8 @@ const AR: AppExtraCopy = {
   todaySectionTitle: 'اليوم',
   todayProgressCount: (done, total) => `${done} / ${total} مكتملة`,
   confirmPasswordPlaceholder: 'تأكيد كلمة المرور',
+  showPasswordAria: 'إظهار كلمة المرور',
+  hidePasswordAria: 'إخفاء كلمة المرور',
   forgotPasswordLink: 'نسيت كلمة المرور؟',
   resetPasswordSent: (email) =>
     `تم إرسال رابط إعادة تعيين كلمة المرور إلى ${email}.`,
@@ -1029,6 +1593,16 @@ const AR: AppExtraCopy = {
   errPasswordMismatch: 'كلمتا المرور غير متطابقتين.',
   errInvalidEmailRealtime: 'صيغة البريد الإلكتروني غير صالحة.',
   errPasswordTooShortRealtime: '6 أحرف على الأقل مطلوبة.',
+  authLoginTitle: 'مرحباً بعودتك',
+  authLoginSubtitle: 'سجّل الدخول لمتابعة عاداتك.',
+  authSignupTitle: 'ابدأ مع Cadence',
+  authSignupSubtitle: 'أنشئ حسابك في 10 ثوانٍ. إنه مجاني.',
+  authTrustNote: 'بدون بطاقة ائتمان. بدون اشتراك. بدون حدود.',
+  authWhyTitle: 'لماذا Cadence؟',
+  authWhyFree: 'مجاني 100% إلى الأبد',
+  authWhyOffline: 'يعمل بدون إنترنت',
+  authWhyInstall: 'قابل للتثبيت على هاتفك',
+  authLearnMore: 'تعرّف أكثر على Cadence',
   legalAcceptPrefix: 'بالمتابعة فإنك توافق على ',
   legalAcceptAnd: ' و',
   termsLabel: 'شروط الاستخدام',
@@ -1124,8 +1698,6 @@ const AR: AppExtraCopy = {
   habitDeletedUndo: 'تم حذف العادة',
   undoAction: 'تراجع',
   habitRestoredToast: 'تمت استعادة العادة',
-  pickEmojiAria: 'اختر رمزاً تعبيرياً',
-  emojiRandomLabel: 'عشوائي',
   sortLabel: 'ترتيب',
   sortCreated: 'ترتيب الإنشاء',
   sortStreak: 'أطول سلسلة',
@@ -1154,6 +1726,76 @@ const AR: AppExtraCopy = {
   errInvalidReminderTime: 'صيغة الوقت غير صالحة (المتوقع HH:MM)',
   errImportTooLarge: 'الملف كبير جداً (الحد الأقصى 512 كيلوبايت)',
   errImportInvalid: 'ملف JSON غير صالح أو متداخل بشكل مفرط',
+  pageProgressAria: (step, total) => `الصفحة ${step} من ${total}`,
+  categoryFilterAll: 'الكل',
+  categoryNone: 'بدون فئة',
+  categoryCustomPlaceholder: 'وسم حر (مثل: رياضة، قراءة…)',
+  categoryCustomBtn: '+ وسم',
+  categoryAddCustomBtn: 'موافق',
+  categorySelectAria: 'فئة العادة',
+  categoryFilterAria: 'تصفية حسب الفئة',
+  categoryEmptyFiltered: 'لا توجد عادات في هذه الفئة.',
+  categoryResetFilterBtn: 'عرض الكل',
+  categoryEditAria: (name) => `تغيير فئة ${name}`,
+  categoryUpdatedToast: 'تم تحديث الفئة',
+  weeklyTargetLabel: 'الهدف الأسبوعي',
+  weeklyTargetOption: (n) => `${n}× / أسبوع`,
+  weeklyTargetProgress: (done, target) => `${done}/${target} هذا الأسبوع`,
+  weeklyTargetMetLabel: 'تم تحقيق الهدف',
+  weeklyTargetSelectAria: 'عدد المرات في الأسبوع (1 إلى 7)',
+  weeklyTargetEditAria: (name) => `تعديل الهدف الأسبوعي لعادة ${name}`,
+  weeklyTargetUpdatedToast: 'تم تحديث الهدف الأسبوعي',
+  habitDetailBack: 'رجوع',
+  habitDetailEditNameAria: 'تعديل اسم العادة',
+  habitDetailSaveBtn: 'حفظ',
+  habitDetailNameUpdatedToast: 'تم تحديث الاسم',
+  habitDetailProgressTitle: 'التقدّم',
+  habitDetailCurrentStreak: 'السلسلة الحالية',
+  habitDetailBestStreak: 'أفضل رقم قياسي',
+  habitDetailSuccessRate: 'معدل النجاح (30 يوم)',
+  habitDetailCategoryTitle: 'الفئة',
+  habitDetailHistoryTitle: 'السجل الكامل',
+  habitDetailHistoryHint: 'منذ إنشاء العادة',
+  habitDetailHistoryTooltip: (dateLabel, checked, isProtected) =>
+    `${dateLabel} · ${
+      checked ? 'مكتمل' : isProtected ? 'محمي' : 'غير مكتمل'
+    }`,
+  habitDetailChartTitle: 'مخطط التقدّم',
+  habitDetailHeatmapTitle: 'الخريطة الحرارية لهذه العادة',
+  habitDetailNotesTitle: 'ملاحظات شخصية',
+  habitDetailNotesPlaceholder: 'أضف ملاحظة حول هذه العادة...',
+  habitDetailNotesSaving: 'جارٍ الحفظ…',
+  habitDetailNotesSaved: 'تم الحفظ',
+  habitDetailNotFound: 'هذه العادة غير موجودة أو تم حذفها.',
+  habitDetailBackToApp: 'العودة إلى العادات',
+  recurrenceSectionTitle: 'التكرار',
+  recurrenceUpdatedToast: 'تم تحديث التكرار',
+  recTypeDaily: 'يومي',
+  recTypeWeekly: 'مرات / أسبوع',
+  recTypeMonthly: 'مرات / شهر',
+  recTypeEveryNWeeks: 'كل N أسابيع',
+  recTypeEveryNDays: 'كل N أيام',
+  recTypeWeekdays: 'أيام الأسبوع',
+  recTypeMonthDays: 'أيام الشهر',
+  recDailyShort: 'كل يوم',
+  recWeeklyShort: (n) => `${n}×/أسبوع`,
+  recMonthlyShort: (n) => `${n}×/شهر`,
+  recEveryNWeeksShort: (n) => (n === 1 ? 'كل أسبوع' : `كل ${n} أسابيع`),
+  recEveryNDaysShort: (n) => `كل ${n} يوم`,
+  recMonthDaysShort: (list) => `يوم ${list}`,
+  recTimesLabel: 'عدد المرات',
+  recEveryLabel: 'كل',
+  recWeeksUnit: 'أسبوع',
+  recDaysUnit: 'يوم',
+  recPeriodProgress: (done, target, period) =>
+    period === 'month'
+      ? `${done}/${target} هذا الشهر`
+      : period === 'interval'
+        ? `${done}/${target} هذه الدورة`
+        : period === 'day'
+          ? `${done}/${target} اليوم`
+          : `${done}/${target} هذا الأسبوع`,
+  recSelectDaysHint: 'اختر يوماً أو أكثر',
 };
 
 const ZH: AppExtraCopy = {
@@ -1164,12 +1806,24 @@ const ZH: AppExtraCopy = {
   todaySectionTitle: '今天',
   todayProgressCount: (done, total) => `${done} / ${total} 已完成`,
   confirmPasswordPlaceholder: '确认密码',
+  showPasswordAria: '显示密码',
+  hidePasswordAria: '隐藏密码',
   forgotPasswordLink: '忘记密码？',
   resetPasswordSent: (email) => `密码重置邮件已发送至 ${email}。`,
   resetPasswordNeedEmail: '请先输入您的电子邮箱地址。',
   errPasswordMismatch: '两次输入的密码不一致。',
   errInvalidEmailRealtime: '电子邮箱格式无效。',
   errPasswordTooShortRealtime: '密码至少需要 6 个字符。',
+  authLoginTitle: '欢迎回来',
+  authLoginSubtitle: '登录以继续追踪你的习惯。',
+  authSignupTitle: '开始使用 Cadence',
+  authSignupSubtitle: '10 秒创建账户，完全免费。',
+  authTrustNote: '无需银行卡，无需订阅，无使用限制。',
+  authWhyTitle: '为什么选择 Cadence？',
+  authWhyFree: '永久 100% 免费',
+  authWhyOffline: '支持离线使用',
+  authWhyInstall: '可安装到手机桌面',
+  authLearnMore: '了解更多关于 Cadence',
   legalAcceptPrefix: '继续即表示您同意我们的',
   legalAcceptAnd: '与',
   termsLabel: '使用条款',
@@ -1257,8 +1911,6 @@ const ZH: AppExtraCopy = {
   habitDeletedUndo: '已删除习惯',
   undoAction: '撤销',
   habitRestoredToast: '已恢复习惯',
-  pickEmojiAria: '选择表情图标',
-  emojiRandomLabel: '随机',
   sortLabel: '排序',
   sortCreated: '创建顺序',
   sortStreak: '最长连续天数',
@@ -1287,6 +1939,76 @@ const ZH: AppExtraCopy = {
   errInvalidReminderTime: '时间格式无效（应为 HH:MM）',
   errImportTooLarge: '文件过大（最大 512 KB）',
   errImportInvalid: 'JSON 文件无效或嵌套过深',
+  pageProgressAria: (step, total) => `第 ${step} 页，共 ${total} 页`,
+  categoryFilterAll: '全部',
+  categoryNone: '无分类',
+  categoryCustomPlaceholder: '自定义分类（如：运动、阅读…）',
+  categoryCustomBtn: '+ 标签',
+  categoryAddCustomBtn: '确定',
+  categorySelectAria: '习惯分类',
+  categoryFilterAria: '按分类筛选',
+  categoryEmptyFiltered: '该分类下暂无习惯。',
+  categoryResetFilterBtn: '显示全部',
+  categoryEditAria: (name) => `更改 ${name} 的分类`,
+  categoryUpdatedToast: '分类已更新',
+  weeklyTargetLabel: '每周目标',
+  weeklyTargetOption: (n) => `${n}次 / 周`,
+  weeklyTargetProgress: (done, target) => `本周 ${done}/${target}`,
+  weeklyTargetMetLabel: '已达标',
+  weeklyTargetSelectAria: '每周次数 (1 到 7)',
+  weeklyTargetEditAria: (name) => `更改 ${name} 的每周目标`,
+  weeklyTargetUpdatedToast: '每周目标已更新',
+  habitDetailBack: '返回',
+  habitDetailEditNameAria: '编辑习惯名称',
+  habitDetailSaveBtn: '保存',
+  habitDetailNameUpdatedToast: '名称已更新',
+  habitDetailProgressTitle: '进度概览',
+  habitDetailCurrentStreak: '当前连续',
+  habitDetailBestStreak: '最高纪录',
+  habitDetailSuccessRate: '成功率 (30天)',
+  habitDetailCategoryTitle: '分类',
+  habitDetailHistoryTitle: '完整历史记录',
+  habitDetailHistoryHint: '自创建以来',
+  habitDetailHistoryTooltip: (dateLabel, checked, isProtected) =>
+    `${dateLabel} · ${
+      checked ? '已打卡' : isProtected ? '已保护' : '未打卡'
+    }`,
+  habitDetailChartTitle: '进度折线图',
+  habitDetailHeatmapTitle: '习惯热力图',
+  habitDetailNotesTitle: '个人备注',
+  habitDetailNotesPlaceholder: '添加关于此习惯的备注...',
+  habitDetailNotesSaving: '正在保存…',
+  habitDetailNotesSaved: '已保存',
+  habitDetailNotFound: '未找到此习惯或已被删除。',
+  habitDetailBackToApp: '返回习惯列表',
+  recurrenceSectionTitle: '重复频率',
+  recurrenceUpdatedToast: '重复频率已更新',
+  recTypeDaily: '每天',
+  recTypeWeekly: '每周 X 次',
+  recTypeMonthly: '每月 X 次',
+  recTypeEveryNWeeks: '每 N 周',
+  recTypeEveryNDays: '每 N 天',
+  recTypeWeekdays: '指定星期',
+  recTypeMonthDays: '指定日期',
+  recDailyShort: '每天',
+  recWeeklyShort: (n) => `${n}次/周`,
+  recMonthlyShort: (n) => `${n}次/月`,
+  recEveryNWeeksShort: (n) => (n === 1 ? '每周' : `每${n}周`),
+  recEveryNDaysShort: (n) => `每${n}天`,
+  recMonthDaysShort: (list) => `${list}号`,
+  recTimesLabel: '次数',
+  recEveryLabel: '每',
+  recWeeksUnit: '周',
+  recDaysUnit: '天',
+  recPeriodProgress: (done, target, period) =>
+    period === 'month'
+      ? `本月 ${done}/${target}`
+      : period === 'interval'
+        ? `本周期 ${done}/${target}`
+        : period === 'day'
+          ? `今日 ${done}/${target}`
+          : `本周 ${done}/${target}`,
+  recSelectDaysHint: '请选择一天或多天',
 };
 
 const EXTRA_MAP: Record<LangCode, AppExtraCopy> = {

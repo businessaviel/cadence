@@ -118,7 +118,7 @@ const FR_DOCUMENTS: Record<StructuredLegalKind, LegalDocument> = {
         ],
         bullets: [
           "Données de compte (via Firebase Authentication) : adresse e-mail, identifiant unique (UID), et le cas échéant nom d'affichage et URL de photo de profil fournis par Google.",
-          "Données d'habitudes (via Cloud Firestore) : nom des habitudes, emoji, dates complétées, dates protégées (gels de série), séries et records personnels, badges débloqués.",
+          "Données d'habitudes (via Cloud Firestore) : nom des habitudes, icône, dates complétées, dates protégées (gels de série), séries et records personnels, badges débloqués.",
           "Préférences applicatives : langue de l'interface, activation et heure du rappel quotidien, date du dernier rappel affiché.",
         ],
       },
@@ -339,7 +339,7 @@ const EN_DOCUMENTS: Record<StructuredLegalKind, LegalDocument> = {
         heading: '3. Data Collected',
         bullets: [
           'Account data (Firebase Authentication): email address, unique user ID (UID), and optional display name / photo URL from Google.',
-          'Habit data (Cloud Firestore): habit names, emojis, completed dates, streak freezes, personal records, unlocked badges.',
+          'Habit data (Cloud Firestore): habit names, icons, completed dates, streak freezes, personal records, unlocked badges.',
           'Preferences: interface language, reminder toggle and time, last notification date.',
         ],
       },

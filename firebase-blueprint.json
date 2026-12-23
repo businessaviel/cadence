@@ -21,8 +21,8 @@
         "emoji": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 8,
-          "description": "Emoji icon associated with the habit."
+          "maxLength": 24,
+          "description": "Lucide icon identifier associated with the habit."
         },
         "completedDates": {
           "type": "object",

@@ -17,8 +17,11 @@ import type { Habit } from '../types';
 import type { LangCode, Translations } from '../i18n';
 import type { AppExtraCopy } from '../i18nApp';
 import {
+  computeHabitRate,
   computeInsights,
   computeStreak,
+  formatRecurrenceLabel,
+  getHabitRecurrence,
   isHabitDoneOn,
   localDateKey,
   shiftedDate,
@@ -29,6 +32,7 @@ import { Heatmap } from './Heatmap';
 import { PeriodLineChart, type PeriodPoint } from './Charts';
 import { TextScramble } from './TextScramble';
 import { WeekdayBarChart } from './WeekdayBarChart';
+import { HabitIcon } from './HabitIcon';
 
 interface StatsPageProps {
   habits: Habit[];
@@ -92,7 +96,12 @@ function InsightRowIcon({ icon }: { icon: string }) {
     case 'trend_down':
       return <ArrowDownRight className="w-4 h-4 text-white/55" strokeWidth={1.5} aria-hidden="true" />;
     default:
-      return <span className="text-[15px] leading-none" aria-hidden="true">{icon}</span>;
+      return (
+        <HabitIcon
+          emoji={icon}
+          className="w-4 h-4 text-[#5eb3f6]"
+        />
+      );
   }
 }
 
@@ -141,7 +150,7 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
       .sort((a, b) => b.rate - a.rate);
     const bestDay = thirtyDone > 0 ? weekdayRates[0] : null;
 
-    // Taux de réussite 30j par habitude
+    // Taux de réussite 30j par habitude (adapté à la récurrence libre)
     const perHabit = habits
       .map((h) => {
         let done = 0;
@@ -150,10 +159,12 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
         }
         const streak = computeStreak(h);
         const best = Math.max(h.bestStreak, streak);
+        const recurrence = getHabitRecurrence(h);
         return {
           habit: h,
           done30: done,
-          rate30: Math.round((done / 30) * 100),
+          recurrence,
+          rate30: computeHabitRate(h, 30),
           streak,
           best,
         };
@@ -239,7 +250,7 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
   );
 
   return (
-    <div className="page-transition space-y-4">
+    <div className="space-y-4">
       {/* En-tête */}
       <div className="mb-2">
         <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#f8fafc]">
@@ -261,7 +272,7 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
           </p>
           <Link
             to="/app"
-            className="btn-primary h-9 px-4 mt-1 inline-flex items-center justify-center text-[13px]"
+            className="btn-primary btn-compact mt-1 inline-flex items-center justify-center text-[13px]"
           >
             {extra.emptyStatsCta}
           </Link>
@@ -352,10 +363,18 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
                 >
                   <div className="flex items-center justify-between gap-3 text-[13px]">
                     <span className="flex items-center gap-2 min-w-0">
-                      <span aria-hidden="true">{row.habit.emoji}</span>
+                      <HabitIcon
+                        emoji={row.habit.emoji}
+                        className="w-4 h-4 text-[#5eb3f6] shrink-0"
+                      />
                       <span className="text-[#f8fafc] font-medium truncate">
                         {row.habit.name}
                       </span>
+                      {row.recurrence.type !== 'daily' && (
+                        <span className="text-[11px] text-[#7cc4ff]/85 whitespace-nowrap shrink-0">
+                          ({formatRecurrenceLabel(row.recurrence, t, extra)})
+                        </span>
+                      )}
                     </span>
                     <span className="text-[#5eb3f6] font-semibold tabular-nums shrink-0">
                       {row.rate30}%
@@ -384,7 +403,7 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
             className="surface-card spotlight-card p-5"
           >
             <h2 className="section-label mb-3 flex items-center gap-2">
-              <Trophy className="w-3.5 h-3.5 text-[#f5c542]" strokeWidth={1.75} aria-hidden="true" />
+              <Trophy className="w-3.5 h-3.5 text-[var(--accent-amber)]" strokeWidth={1.75} aria-hidden="true" />
               <TextScramble
                 text={extra.statsRecordsTitle}
                 duration={700}
@@ -395,22 +414,25 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
               {stats.records.map((row, idx) => (
                 <div
                   key={row.habit.id}
-                  className="stagger-item flex items-center justify-between gap-3 px-3.5 py-3 rounded-[10px] bg-[#060d16] border border-white/[0.06]"
+                  className="stagger-item flex items-center justify-between gap-3 px-3.5 py-3 rounded-[12px] bg-[#060d16] border border-white/[0.06]"
                   style={{ '--index': idx < 8 ? idx : 0 } as CSSProperties}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.06] flex items-center justify-center text-[15px] shrink-0"
+                      className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.06] flex items-center justify-center shrink-0"
                       aria-hidden="true"
                     >
-                      {row.habit.emoji}
+                      <HabitIcon
+                        emoji={row.habit.emoji}
+                        className="w-4 h-4 text-[#5eb3f6]"
+                      />
                     </span>
                     <div className="min-w-0">
                       <div className="text-[13px] font-semibold text-[#f8fafc] truncate">
                         {row.habit.name}
                       </div>
                       <div className="text-[11px] text-white/45 inline-flex items-center gap-1 tabular-nums">
-                        <Flame className="w-3 h-3 text-[#5eb3f6]" strokeWidth={1.75} aria-hidden="true" />
+                        <Flame className="w-3 h-3 text-[var(--accent-amber)]" strokeWidth={1.75} aria-hidden="true" />
                         <span>{row.streak}{t.dayShortSuffix}</span>
                       </div>
                     </div>
@@ -418,7 +440,7 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
                   <div
                     className={`text-[14px] font-bold tabular-nums shrink-0 ${
                       idx === 0 && row.best > 0
-                        ? 'text-[#f5c542]'
+                        ? 'text-[var(--accent-amber)]'
                         : 'text-[#7cc4ff]'
                     }`}
                   >
@@ -433,10 +455,10 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
           {/* Insights & corrélations */}
           <section
             onMouseMove={insightsSpotlight.onMouseMove}
-            className="surface-card spotlight-card p-5"
+            className="surface-card surface-card-lavender spotlight-card p-5"
           >
             <h2 className="section-label mb-3 flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-[#5eb3f6]" strokeWidth={1.75} aria-hidden="true" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent-lavender)]" strokeWidth={1.75} aria-hidden="true" />
               <TextScramble
                 text={t.insightsTitle}
                 duration={700}
@@ -445,10 +467,10 @@ export function StatsPage({ habits, lang, t, extra }: StatsPageProps) {
             </h2>
 
             {stats.topCorrelation && (
-              <div className="mb-3 p-3.5 rounded-[10px] bg-[#5eb3f6]/[0.08] border border-[#5eb3f6]/20 flex items-start gap-2.5">
-                <Calendar className="w-4 h-4 text-[#5eb3f6] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+              <div className="mb-3 p-3.5 rounded-[12px] bg-[#a78bfa]/[0.08] border border-[#a78bfa]/25 flex items-start gap-2.5">
+                <Calendar className="w-4 h-4 text-[var(--accent-lavender)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                 <div>
-                  <div className="text-[12px] font-semibold text-[#7cc4ff]">
+                  <div className="text-[12px] font-semibold text-[#c4b5fd]">
                     {extra.statsCorrelationTitle}
                   </div>
                   <p className="text-[12px] text-white/75 mt-0.5">

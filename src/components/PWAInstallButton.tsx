@@ -22,7 +22,7 @@ export function PWAInstallButton({ extra }: PWAInstallButtonProps) {
       <button
         type="button"
         onClick={() => void install()}
-        className="btn-secondary h-9 px-3.5 text-[12px] inline-flex items-center gap-2"
+        className="btn-secondary btn-compact text-[12px] inline-flex items-center gap-2"
       >
         <Download className="w-3.5 h-3.5 text-[#5eb3f6]" strokeWidth={1.75} aria-hidden="true" />
         <span>{extra.installAppBtn}</span>
@@ -36,7 +36,7 @@ export function PWAInstallButton({ extra }: PWAInstallButtonProps) {
         <button
           type="button"
           onClick={() => setShowIosGuide(true)}
-          className="btn-secondary h-9 px-3.5 text-[12px] inline-flex items-center gap-2"
+          className="btn-secondary btn-compact text-[12px] inline-flex items-center gap-2"
         >
           <Smartphone className="w-3.5 h-3.5 text-[#5eb3f6]" strokeWidth={1.75} aria-hidden="true" />
           <span>{extra.installIosBtn}</span>
@@ -62,7 +62,7 @@ export function PWAInstallButton({ extra }: PWAInstallButtonProps) {
               <button
                 type="button"
                 onClick={() => setShowIosGuide(false)}
-                className="btn-primary w-full h-9 text-[13px]"
+                className="btn-primary btn-compact w-full text-[13px]"
               >
                 {extra.installCloseBtn}
               </button>

@@ -5,6 +5,15 @@ export interface ChallengeMeta {
   finished?: boolean;
 }
 
+export type Recurrence =
+  | { type: 'daily' } // tous les jours
+  | { type: 'weekly'; times: number } // 1..7 fois par semaine
+  | { type: 'monthly'; times: number } // 1..31 fois par mois
+  | { type: 'everyNWeeks'; n: number } // toutes les N semaines (1..52)
+  | { type: 'everyNDays'; n: number } // tous les N jours (2..365)
+  | { type: 'specificWeekdays'; days: number[] } // 0=dimanche..6=samedi
+  | { type: 'specificMonthDays'; days: number[] }; // 1..31
+
 export interface HabitMeta {
   freezes: number; // 0..3
   freezeMilestoneStreak: number;
@@ -12,6 +21,10 @@ export interface HabitMeta {
   bestStreak: number;
   challenge?: ChallengeMeta;
   archived?: boolean;
+  category?: string;
+  weeklyTarget?: number; // legacy (migré automatiquement vers recurrence)
+  recurrence?: Recurrence;
+  notes?: string;
 }
 
 export interface Habit {
@@ -28,6 +41,10 @@ export interface Habit {
   bestStreak: number;
   challenge?: ChallengeMeta;
   archived?: boolean;
+  category?: string;
+  weeklyTarget?: number; // legacy
+  recurrence?: Recurrence;
+  notes?: string;
 }
 
 export interface ReminderPref {
@@ -82,4 +99,8 @@ export interface ParsedImportHabit {
   freezes: number;
   protectedDates: Record<string, boolean>;
   bestStreak: number;
+  category?: string;
+  weeklyTarget?: number; // legacy
+  recurrence?: Recurrence;
+  notes?: string;
 }

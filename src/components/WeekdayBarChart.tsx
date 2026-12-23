@@ -91,7 +91,7 @@ export function WeekdayBarChart({ habits, lang, extra }: WeekdayBarChartProps) {
             >
               <span
                 className={`text-[11px] font-semibold tabular-nums leading-none ${
-                  isBest ? 'text-[#7cc4ff]' : 'text-white/55'
+                  isBest ? 'text-[var(--accent-lavender)]' : 'text-white/55'
                 }`}
               >
                 {row.pct}%
@@ -100,14 +100,14 @@ export function WeekdayBarChart({ habits, lang, extra }: WeekdayBarChartProps) {
                 <div
                   role="img"
                   aria-label={`${row.long}: ${row.pct}%`}
-                  className="w-full rounded-t-[6px] motion-safe:transition-all motion-safe:duration-500"
+                  className="w-full rounded-t-[8px] motion-safe:transition-all motion-safe:duration-500"
                   style={{
                     height: `${heightPct}%`,
                     background:
                       row.pct === 0
                         ? 'rgba(255,255,255,0.08)'
                         : isBest
-                          ? 'linear-gradient(180deg, #7cc4ff, #4a9fe8)'
+                          ? 'linear-gradient(180deg, #a78bfa, #5eb3f6)'
                           : 'linear-gradient(180deg, rgba(94,179,246,0.72), rgba(59,130,246,0.32))',
                   }}
                 />

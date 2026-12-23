@@ -43,7 +43,7 @@ service cloud.firestore {
         data.name.size() <= 40 &&
         data.emoji is string &&
         data.emoji.size() >= 1 &&
-        data.emoji.size() <= 8 &&
+        data.emoji.size() <= 24 &&
         data.completedDates is map &&
         data.completedDates.size() <= 4000 &&
         data.createdAt is timestamp &&

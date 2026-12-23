@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getLegalDocument } from '../data/legalDocuments';
 import type { LangCode } from '../i18n';
 import type { AppExtraCopy } from '../i18nApp';
+import { BrandLogo } from './BrandLogo';
 
 export type LegalKind = 'terms' | 'privacy' | 'legal' | 'about';
 
@@ -85,18 +86,20 @@ export function LegalPage({ kind, extra, lang = 'fr' }: LegalPageProps) {
 
   return (
     <div className="min-h-screen bg-[#060d16] flex flex-col">
-      <header className="h-16 px-4 min-[780px]:px-8 border-b border-white/[0.06] flex items-center justify-between">
-        <Link
-          to="/"
-          className="text-[18px] font-bold tracking-[-0.02em] text-[#f8fafc]"
-        >
-          Caden<span className="text-[#5eb3f6]">ce</span>
-        </Link>
+      <header className="pwa-header border-b border-white/[0.06] bg-[#060d16]/95 backdrop-blur-md sticky top-0 z-40">
+        <div className="pwa-header-inner px-4 min-[780px]:px-8 flex items-center justify-between gap-3">
+          <Link
+            to="/"
+            aria-label="Cadence"
+            className="relative z-10 inline-flex items-center shrink-0"
+          >
+            <BrandLogo />
+          </Link>
         <button
           type="button"
           onClick={() => navigate(-1)}
           aria-label={extra.legalBackBtn}
-          className="btn-ghost h-9 px-3 text-[13px] inline-flex items-center gap-1.5"
+          className="btn-ghost h-9 px-4 text-[13px] inline-flex items-center gap-1.5"
         >
           <ArrowLeft
             className="w-4 h-4 rtl:rotate-180"
@@ -105,6 +108,7 @@ export function LegalPage({ kind, extra, lang = 'fr' }: LegalPageProps) {
           />
           <span>{extra.legalBackBtn}</span>
         </button>
+        </div>
       </header>
 
       <main

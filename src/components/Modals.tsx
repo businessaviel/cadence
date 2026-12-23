@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Copy, Download, Share2, X } from 'lucide-react';
+import { AlertTriangle, Copy, Download, Share2, X } from 'lucide-react';
 import type { Habit } from '../types';
 import type { LangCode, Translations } from '../i18n';
 import { drawShareCard } from '../utils/habits';
@@ -30,12 +30,17 @@ export function DeleteModal({
       }}
     >
       <div className="modal-panel animate-modal-in w-full max-w-[420px] p-6">
-        <h2
-          id="delete-modal-title"
-          className="text-[16px] font-semibold tracking-[-0.02em] text-[#f8fafc] mb-2"
-        >
-          {t.deleteTitle}
-        </h2>
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-9 h-9 rounded-full bg-[#fb7185]/12 border border-[#fb7185]/30 text-[var(--accent-coral)] flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <h2
+            id="delete-modal-title"
+            className="text-[16px] font-semibold tracking-[-0.02em] text-[#f8fafc]"
+          >
+            {t.deleteTitle}
+          </h2>
+        </div>
         <p className="text-[14px] text-white/60 mb-5">
           {t.confirmDelete(habit.name)}
         </p>
@@ -44,7 +49,7 @@ export function DeleteModal({
             type="button"
             disabled={isDeleting}
             onClick={onCancel}
-            className="btn-secondary text-[13px] disabled:opacity-60"
+            className="btn-secondary btn-compact text-[13px] disabled:opacity-60"
           >
             {t.cancel}
           </button>
@@ -52,7 +57,7 @@ export function DeleteModal({
             type="button"
             disabled={isDeleting}
             onClick={onConfirm}
-            className="btn-danger text-[13px] disabled:opacity-60"
+            className="btn-danger btn-compact text-[13px] disabled:opacity-60"
           >
             {isDeleting ? t.deleting : t.deleteBtn}
           </button>
@@ -167,7 +172,7 @@ export function ShareModal({
             type="button"
             onClick={onClose}
             aria-label={t.cancel}
-            className="btn-ghost w-8 h-8 flex items-center justify-center"
+            className="btn-icon"
           >
             <X className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
@@ -182,17 +187,17 @@ export function ShareModal({
           <button
             type="button"
             onClick={handleDownload}
-            className="btn-primary text-[13px] inline-flex items-center justify-center gap-2"
+            className="btn-primary btn-compact text-[13px] inline-flex items-center justify-center gap-2 whitespace-nowrap"
           >
-            <Download className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+            <Download className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>{t.shareDownloadBtn}</span>
           </button>
           <button
             type="button"
             onClick={handleCopyLink}
-            className="btn-secondary text-[13px] inline-flex items-center justify-center gap-2"
+            className="btn-secondary btn-compact text-[13px] inline-flex items-center justify-center gap-2 whitespace-nowrap"
           >
-            <Copy className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+            <Copy className="w-4 h-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             <span>{t.shareCopyLinkBtn}</span>
           </button>
         </div>

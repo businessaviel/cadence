@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { HAPTIC_PATTERNS, triggerHaptic } from '../utils/haptics';
 
 interface UseSwipeToDeleteOptions {
   /** Action déclenchée au relâchement lorsque le glissement dépasse le seuil. */
@@ -53,6 +54,9 @@ export function useSwipeToDelete<T extends HTMLElement = HTMLDivElement>({
       offsetRef.current = 0;
       armedRef.current = false;
       directionRef.current = 'none';
+      if (typeof document !== 'undefined') {
+        delete document.documentElement.dataset.habitSwiping;
+      }
       setIsSwiping(false);
       setIsArmed(false);
       setOffsetX(0);
@@ -88,6 +92,9 @@ export function useSwipeToDelete<T extends HTMLElement = HTMLDivElement>({
       const clamped = Math.min(0, Math.max(-threshold - 48, deltaX));
       if (clamped < 0) {
         event.preventDefault();
+        if (typeof document !== 'undefined') {
+          document.documentElement.dataset.habitSwiping = '1';
+        }
       }
 
       offsetRef.current = clamped;
@@ -96,8 +103,8 @@ export function useSwipeToDelete<T extends HTMLElement = HTMLDivElement>({
         armedRef.current = nextArmed;
         setIsArmed(nextArmed);
         // Léger retour haptique lors du franchissement du seuil
-        if (nextArmed && typeof navigator !== 'undefined' && navigator.vibrate) {
-          navigator.vibrate(10);
+        if (nextArmed) {
+          triggerHaptic(HAPTIC_PATTERNS.check);
         }
       }
       setOffsetX(clamped);

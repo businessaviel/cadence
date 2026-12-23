@@ -17,7 +17,7 @@ interface Particle {
   alpha: number;
 }
 
-const COLORS = ['#5eb3f6', '#7cc4ff', '#f8fafc', '#f5c542', '#3b82f6'];
+const COLORS = ['#5eb3f6', '#7cc4ff', '#fbbf24', '#4ade80', '#a78bfa', '#f8fafc'];
 const DURATION_MS = 2000;
 
 /**

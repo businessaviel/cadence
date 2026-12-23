@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { User } from 'firebase/auth';
 import {
   AlertCircle,
+  AlertTriangle,
   Archive,
   Bell,
   Clock,
@@ -30,6 +31,7 @@ import { renderLinkedText } from './LegalPage';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ShakeWrapper } from './ShakeWrapper';
 import { TextScramble } from './TextScramble';
+import { HabitIcon } from './HabitIcon';
 
 interface SettingsPageProps {
   user: User;
@@ -135,7 +137,7 @@ export function SettingsPage({
   }));
 
   return (
-    <div className="page-transition space-y-4">
+    <div className="space-y-4">
       <div className="mb-2">
         <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#f8fafc]">
           <TextScramble text={extra.settingsPageTitle} duration={700} />
@@ -191,7 +193,7 @@ export function SettingsPage({
           <button
             type="button"
             onClick={onLogout}
-            className="btn-secondary h-9 px-4 text-[13px] inline-flex items-center gap-2 shrink-0"
+            className="btn-secondary btn-compact text-[13px] inline-flex items-center gap-2 shrink-0 whitespace-nowrap"
           >
             <LogOut className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>{t.logout}</span>
@@ -346,7 +348,7 @@ export function SettingsPage({
               <button
                 type="button"
                 onClick={onRetryReminderPermission}
-                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#ef5350]/35 bg-[#ef5350]/15 hover:bg-[#ef5350]/25 px-3 py-1.5 text-[12px] font-medium text-[#fee2e2] transition-colors"
+                className="btn-secondary btn-compact border-[#fb7185]/35 bg-[#fb7185]/12 hover:bg-[#fb7185]/22 text-[12px] font-medium text-[#fecdd3] inline-flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>{extra.reminderRetryBtn}</span>
@@ -374,7 +376,7 @@ export function SettingsPage({
                   }`}
                 />
                 {nextReminderLabel && (
-                  <span className="inline-flex items-center gap-1.5 text-[12px] text-[#7cc4ff] tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--accent-mint)] tabular-nums">
                     <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>{nextReminderLabel}</span>
                   </span>
@@ -427,10 +429,13 @@ export function SettingsPage({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.06] flex items-center justify-center text-[15px] shrink-0"
+                    className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/[0.06] flex items-center justify-center shrink-0"
                     aria-hidden="true"
                   >
-                    {habit.emoji}
+                    <HabitIcon
+                      emoji={habit.emoji}
+                      className="w-4 h-4 text-[#5eb3f6]"
+                    />
                   </span>
                   <div className="min-w-0">
                     <div className="text-[13.5px] font-medium text-[#f8fafc] truncate">
@@ -444,7 +449,7 @@ export function SettingsPage({
                 <button
                   type="button"
                   onClick={() => onRestoreHabit(habit)}
-                  className="btn-secondary h-8 px-3 text-[12px] inline-flex items-center gap-1.5 shrink-0"
+                  className="btn-secondary btn-compact text-[12px] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>{extra.restoreBtn}</span>
@@ -466,7 +471,7 @@ export function SettingsPage({
           <button
             type="button"
             onClick={onExport}
-            className="btn-secondary h-10 px-4 text-[13px] inline-flex items-center gap-2"
+            className="btn-secondary text-[13px] inline-flex items-center gap-2 whitespace-nowrap"
           >
             <Download className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>{t.exportBtn}</span>
@@ -474,16 +479,16 @@ export function SettingsPage({
           <button
             type="button"
             onClick={onExportCsv}
-            className="btn-secondary h-10 px-4 text-[13px] inline-flex items-center gap-2"
+            className="btn-secondary text-[13px] inline-flex items-center gap-2 whitespace-nowrap"
           >
             <FileSpreadsheet className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>{extra.exportCsvBtn}</span>
           </button>
-          <ShakeWrapper trigger={importShakeError} className="rounded-[10px]">
+          <ShakeWrapper trigger={importShakeError} className="rounded-full">
             <button
               type="button"
               onClick={onTriggerImport}
-              className="btn-secondary h-10 px-4 text-[13px] inline-flex items-center gap-2"
+              className="btn-secondary text-[13px] inline-flex items-center gap-2 whitespace-nowrap"
             >
               <Upload className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               <span>{t.importBtn}</span>
@@ -492,7 +497,7 @@ export function SettingsPage({
           <button
             type="button"
             onClick={() => setConfirmDeleteAll(true)}
-            className="btn-ghost h-10 px-4 text-[13px] text-[#fca5a5] hover:bg-[#ef5350]/10 hover:text-[#ef5350] inline-flex items-center gap-2"
+            className="btn-ghost h-[44px] px-5 text-[13px] text-[var(--accent-coral)] hover:bg-[#fb7185]/12 hover:text-[#fecdd3] inline-flex items-center gap-2 whitespace-nowrap"
           >
             <Trash2 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>{extra.deleteAllBtn}</span>
@@ -567,12 +572,17 @@ export function SettingsPage({
           className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         >
           <div className="modal-panel animate-modal-in w-full max-w-[380px] p-6 space-y-4">
-            <h3
-              id="delete-all-title"
-              className="text-[16px] font-semibold text-[#f8fafc]"
-            >
-              {extra.deleteAllTitle}
-            </h3>
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-[#fb7185]/12 border border-[#fb7185]/30 text-[var(--accent-coral)] flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <h3
+                id="delete-all-title"
+                className="text-[16px] font-semibold text-[#f8fafc]"
+              >
+                {extra.deleteAllTitle}
+              </h3>
+            </div>
             <p className="text-[13px] text-white/65 leading-relaxed">
               {extra.deleteAllDesc}
             </p>
@@ -581,7 +591,7 @@ export function SettingsPage({
                 type="button"
                 disabled={isDeletingAll}
                 onClick={() => setConfirmDeleteAll(false)}
-                className="btn-secondary h-9 px-4 text-[13px]"
+                className="btn-secondary btn-compact text-[13px]"
               >
                 {t.cancel}
               </button>
@@ -592,7 +602,7 @@ export function SettingsPage({
                   await onDeleteAll();
                   setConfirmDeleteAll(false);
                 }}
-                className="btn-danger h-9 px-4 text-[13px] disabled:opacity-60"
+                className="btn-danger btn-compact text-[13px] disabled:opacity-60"
               >
                 {isDeletingAll ? t.deleting : extra.deleteAllConfirm}
               </button>
